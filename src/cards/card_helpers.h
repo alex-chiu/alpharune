@@ -24,6 +24,8 @@ namespace riftbound {
 
 // The engine-known Gold gear token's card_def_id.
 constexpr CardDefId kGoldGearCardDefId = 326;
+// The Radiance Bomb gear token's card_def_id (CR 187.12).
+constexpr CardDefId kBombGearCardDefId = 1123;
 
 // ── Paying one Power from a card effect ──
 // One Power of `domain` (any domain if nullopt), the way CR 164.2 lets it be
@@ -464,6 +466,20 @@ inline GameObjectId createGoldExhausted(CardContext& ctx) {
                                         // Industrialist) replaces that (CR 184.1, 376).
                                         /*enters_exhausted=*/true);
     return tok;
+}
+
+// ── Bomb tokens ──
+// CR 187.12: a domainless gear token with [Deploy] and "[Deathknell][>] Deal 2
+// to an enemy unit here and kill all other Bombs you control here." Deploy
+// gear is created only at a battlefield (CR 830.1.b).
+inline GameObjectId createBombToken(CardContext& ctx, LocationId location) {
+    KeywordSet kws;
+    kws.set(Keyword::Deploy);
+    kws.set(Keyword::Deathknell);
+    return ctx.executor.createToken(ctx.controller, CardType::Gear, "Bomb",
+                                    /*might=*/0, /*tags=*/{"Bomb"}, kws, location,
+                                    /*enter_ready=*/false, {},
+                                    kBombGearCardDefId);
 }
 
 // ── Misc ──
