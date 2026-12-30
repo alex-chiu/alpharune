@@ -2023,6 +2023,15 @@ inline int showedOffEnergy(const GameState& state, GameObjectId source, int inde
     return it == c.end() ? -1 : it->second;
 }
 
+/// Printed Power cost locked in when that object was shown off. -1 if none.
+inline int showedOffPower(const GameState& state, GameObjectId source, int index,
+                          int instance = 0) {
+    if (!showedOff(state, source, instance)) return -1;
+    const auto& c = state.getObject(source).card_counters;
+    auto it = c.find("__show_off_" + std::to_string(instance) + "_power_" + std::to_string(index));
+    return it == c.end() ? -1 : it->second;
+}
+
 } // namespace riftbound
 
 // The Equip base classes (SimpleEquipGear / UniversalEquipGear) are built on
