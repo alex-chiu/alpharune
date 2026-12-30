@@ -1261,9 +1261,19 @@ public:
     /// ("a friendly unit dies") reads the turn's count in triggerCondition
     /// instead, since the card need not have been there for the first one.
     virtual bool firstTimeEachTurn(TriggerType /*trigger*/) const { return false; }
+    /// "The first time ... each turn" counted per player, not once for the
+    /// object ("When a player chooses a friendly unit here with a spell for
+    /// the first time each turn" — The Dreaming Tree). `controller` is the
+    /// player whose event it is. Stamped in TriggerManager::fireTrigger.
+    virtual bool firstTimeEachTurnForController(TriggerType /*trigger*/) const {
+        return false;
+    }
     /// The card_counters key of that stamp (turn + 1).
     static std::string firstTimeKey(TriggerType trigger) {
         return "__first_time_" + std::to_string(static_cast<int>(trigger));
+    }
+    static std::string firstTimeKeyFor(TriggerType trigger, PlayerId player) {
+        return firstTimeKey(trigger) + "_p" + std::to_string(static_cast<int>(player));
     }
 
     /// An Equipment whose effect text is a copy of its bearer's text ("As this

@@ -2643,6 +2643,10 @@ bool EffectExecutor::restoreReplacedBattlefield(BattlefieldId target_bf) {
 // top card first. You may recycle it. Then reveal those cards."
 void EffectExecutor::lookBeforeReveal(PlayerId player, ZoneType deck) {
     auto& ps = state_.player(player);
+    // Tests may set the flag without a count: that is one Hatchling.
+    int remaining = ps.reveal_peek_count > 0 ? ps.reveal_peek_count
+                    : (ps.has_reveal_peek ? 1 : 0);
+    if (remaining <= 0) return;
     if (deck == ZoneType::RuneDeck) {
         // The Rune Deck is "a deck" (judge ruling 2026-10-11, plans/09 9.R5):
         // the look and the "may recycle it" come before a reveal from it too.
@@ -2666,49 +2670,55 @@ void EffectExecutor::lookBeforeReveal(PlayerId player, ZoneType deck) {
         // the known top and bottom runes of each Rune Deck.
         // The one place the rune is named is the private trace line below:
         // the option labels and the public lines do not name it.
-        if (!ps.has_reveal_peek || ps.rune_deck.empty() || !agent_query_) return;
-        const GameObjectId top = ps.rune_deck.back();
-        if (!state_.objectExists(top)) return;
-        knowledge::shown(state_, top, knowledge::only(player));   // the looker knows it (T4)
-        RIFT_TRACE_PRIVATE(events_, player, "  PEEKED: " + state_.getObject(top).name + " (id=" +
-                         toString(top) + ") on top of the Rune Deck [Void Hatchling]");
-        Intent keep;  keep.type  = IntentType::MakeChoice; keep.player  = player; keep.chosen_value  = 0;
-        Intent recyc; recyc.type = IntentType::MakeChoice; recyc.player = player; recyc.chosen_value = 1;
-        keep.choice_label = "Void Hatchling: leave the top rune of your Rune Deck";
-        keep.declines = true;   // "You may recycle it": leaving it is the "no"
-        recyc.choice_label = "Void Hatchling: recycle the top rune of your Rune Deck";
-        const auto chosen = ask(player, {keep, recyc},
-            "Void Hatchling: look at the top rune of your Rune Deck", PromptKind::LookTop, std::source_location::current());
-        if (chosen.chosen_value.value_or(0) == 1) {
-            ps.rune_deck.pop_back();
-            recycleCards(player, {top});
-            RIFT_TRACE(events_, "VOID HATCHLING: recycled the peeked top rune before revealing");
+        if (ps.rune_deck.empty() || !agent_query_) return;
+        for (int peek = 0; peek < remaining; ++peek) {
+            if (ps.rune_deck.empty()) return;
+            const GameObjectId top = ps.rune_deck.back();
+            if (!state_.objectExists(top)) return;
+            knowledge::shown(state_, top, knowledge::only(player));   // the looker knows it (T4)
+            RIFT_TRACE_PRIVATE(events_, player, "  PEEKED: " + state_.getObject(top).name + " (id=" +
+                             toString(top) + ") on top of the Rune Deck [Void Hatchling]");
+            Intent keep;  keep.type  = IntentType::MakeChoice; keep.player  = player; keep.chosen_value  = 0;
+            Intent recyc; recyc.type = IntentType::MakeChoice; recyc.player = player; recyc.chosen_value = 1;
+            keep.choice_label = "Void Hatchling: leave the top rune of your Rune Deck";
+            keep.declines = true;   // "You may recycle it": leaving it is the "no"
+            recyc.choice_label = "Void Hatchling: recycle the top rune of your Rune Deck";
+            const auto chosen = ask(player, {keep, recyc},
+                "Void Hatchling: look at the top rune of your Rune Deck", PromptKind::LookTop, std::source_location::current());
+            if (chosen.chosen_value.value_or(0) == 1) {
+                ps.rune_deck.pop_back();
+                recycleCards(player, {top});
+                RIFT_TRACE(events_, "VOID HATCHLING: recycled the peeked top rune before revealing");
+            }
         }
         return;
     }
-    if (!ps.has_reveal_peek || ps.main_deck.empty() || !agent_query_) return;
-    GameObjectId top = ps.main_deck.back();
-    if (!state_.objectExists(top)) return;
-    // A private look at the top card. The card is named on one line only,
-    // readable by the player who looked (LogEvent::visibleTo); the options
-    // do not name it, because option labels are not audience-limited
-    // (plans/09 9.OO2 — the same form as the Rune Deck look above).
-    knowledge::shown(state_, top, knowledge::only(player));
-    RIFT_TRACE_PRIVATE(events_, player, "  PEEKED: " + state_.getObject(top).name + " (id=" +
-                     toString(top) + ") on top of the Main Deck [Void Hatchling]");
-    // "As you look at me": its replacement first (D71); gone, nothing to recycle.
-    if (!seenOnTopOfDeck(player, top)) return;
-    Intent keep;  keep.type  = IntentType::MakeChoice; keep.player  = player; keep.chosen_value  = 0;
-    Intent recyc; recyc.type = IntentType::MakeChoice; recyc.player = player; recyc.chosen_value = 1;
-    keep.choice_label = "Void Hatchling: leave the top card of your Main Deck";
-    keep.declines = true;   // "You may recycle it": leaving it is the "no"
-    recyc.choice_label = "Void Hatchling: recycle the top card of your Main Deck";
-    auto chosen = ask(player, {keep, recyc}, "Void Hatchling: look at the top card of your Main Deck",
-                      PromptKind::LookTop, std::source_location::current());
-    if (chosen.chosen_value.value_or(0) == 1) {
-        deck::takeTop(state_, player, deck::Place::Held, knowledge::only(player));
-        recycleCards(player, {top});
-        RIFT_TRACE(events_, "VOID HATCHLING: recycled the peeked top card before revealing");
+    if (ps.main_deck.empty() || !agent_query_) return;
+    for (int peek = 0; peek < remaining; ++peek) {
+        if (ps.main_deck.empty()) return;
+        GameObjectId top = ps.main_deck.back();
+        if (!state_.objectExists(top)) return;
+        // A private look at the top card. The card is named on one line only,
+        // readable by the player who looked (LogEvent::visibleTo); the options
+        // do not name it, because option labels are not audience-limited
+        // (plans/09 9.OO2 — the same form as the Rune Deck look above).
+        knowledge::shown(state_, top, knowledge::only(player));
+        RIFT_TRACE_PRIVATE(events_, player, "  PEEKED: " + state_.getObject(top).name + " (id=" +
+                         toString(top) + ") on top of the Main Deck [Void Hatchling]");
+        // "As you look at me": its replacement first (D71); gone, nothing to recycle.
+        if (!seenOnTopOfDeck(player, top)) continue;
+        Intent keep;  keep.type  = IntentType::MakeChoice; keep.player  = player; keep.chosen_value  = 0;
+        Intent recyc; recyc.type = IntentType::MakeChoice; recyc.player = player; recyc.chosen_value = 1;
+        keep.choice_label = "Void Hatchling: leave the top card of your Main Deck";
+        keep.declines = true;   // "You may recycle it": leaving it is the "no"
+        recyc.choice_label = "Void Hatchling: recycle the top card of your Main Deck";
+        auto chosen = ask(player, {keep, recyc}, "Void Hatchling: look at the top card of your Main Deck",
+                          PromptKind::LookTop, std::source_location::current());
+        if (chosen.chosen_value.value_or(0) == 1) {
+            deck::takeTop(state_, player, deck::Place::Held, knowledge::only(player));
+            recycleCards(player, {top});
+            RIFT_TRACE(events_, "VOID HATCHLING: recycled the peeked top card before revealing");
+        }
     }
 }
 

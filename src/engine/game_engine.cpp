@@ -4437,24 +4437,24 @@ std::vector<GameEngine::RepeatTranche> GameEngine::repeatTranchesFor(PlayerId pl
             for (const auto& rc : sc->repeatCosts())
                 out.push_back({rc.energy, rc.power, resource::maskOf(rc.power_domain),
                                rc.discard_cards});
-    // GRANTED [Repeat] (when the spell has none of its own printed):
-    //   The Academy (772) / Temporal Portal (401): "next spell gets [Repeat]
-    //   equal to its (base) cost" (one-shot).
-    //   Syndra, Transcendent (708): "your spells have [Repeat] [2][P]" (continuous
-    //   while she's in a showdown). The one-shot grant takes precedence.
-    if (card.isSpell() && out.empty()) {
-        if (ps.grant_repeat_base_to_next_spell && card.card_def_id != kInvalidId) {
-            // "[Repeat] equal to its base cost": Energy and Power both, the
-            // Power payable in any of the spell's own Domains, as its base
-            // cost is.
-            const auto& base = card_db_.get(card.card_def_id);
-            if (base.energy_cost > 0 || base.power_cost > 0)
-                out.push_back({base.energy_cost, base.power_cost,
-                               resource::maskOf(base.domains), 0});
-        } else if (ps.spells_have_repeat_energy > 0 || ps.spells_have_repeat_power > 0) {
-            out.push_back({ps.spells_have_repeat_energy, ps.spells_have_repeat_power,
-                           resource::maskOf(ps.spells_have_repeat_domain), 0});
-        }
+    // GRANTED [Repeat]:
+    //   The Academy (772) / Temporal Portal (401): "Give the next spell you
+    //   play this turn [Repeat] equal to its cost." A further instance even
+    //   when the spell already prints Repeat (CR 820.1.c.2: each Repeat cost
+    //   may be paid or not paid individually).
+    //   Syndra, Transcendent (708): "your spells have [Repeat] [2][P]" — only
+    //   when the spell has no Repeat of its own. The one-shot grant takes
+    //   precedence over Syndra.
+    if (card.isSpell() && ps.grant_repeat_base_to_next_spell &&
+        card.card_def_id != kInvalidId) {
+        const auto& base = card_db_.get(card.card_def_id);
+        if (base.energy_cost > 0 || base.power_cost > 0)
+            out.push_back({base.energy_cost, base.power_cost,
+                           resource::maskOf(base.domains), 0});
+    } else if (card.isSpell() && out.empty() &&
+               (ps.spells_have_repeat_energy > 0 || ps.spells_have_repeat_power > 0)) {
+        out.push_back({ps.spells_have_repeat_energy, ps.spells_have_repeat_power,
+                       resource::maskOf(ps.spells_have_repeat_domain), 0});
     }
     // Marai Spire (525): "friendly [Repeat] costs cost [1] less."
     if (ps.repeat_cost_reduction > 0)
@@ -8002,6 +8002,7 @@ void GameEngine::recalculateAuras() {
         ps.spells_have_repeat_power = 0;
         ps.repeat_cost_reduction = 0;            // Marai Spire
         ps.has_reveal_peek = false;              // Void Hatchling
+        ps.reveal_peek_count = 0;
         ps.additional_token_copy_sources = 0;    // "play that token and an additional copy"
         // Vendetta continuous effects.
         ps.skip_draw_phase = false;              // Endless Riches

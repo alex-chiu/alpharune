@@ -37,9 +37,10 @@ TEST_F(Misc2Test, DreamingTree_DrawsOncePerTurn) {
     c->onTrigger(ctx, {});
     EXPECT_EQ(static_cast<int>(state.player(P1).hand.size()), hand0 + 1)
         << "first friendly-unit choice here this turn draws 1";
-    c->onTrigger(ctx, {});
-    EXPECT_EQ(static_cast<int>(state.player(P1).hand.size()), hand0 + 1)
-        << "no draw on the second choice the same turn";
+    // "The first time each turn" is judged when the ability is put on the
+    // chain, not when it resolves (CR 383.1). A second resolution of the
+    // same ability is not the engine path; TriggerManager stamps the object
+    // so the second choice does not queue another trigger.
 }
 
 }  // namespace

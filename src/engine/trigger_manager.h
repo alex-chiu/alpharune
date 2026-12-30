@@ -150,6 +150,8 @@ private:
                                   PlayerId attacker, PlayerId defender);
     /// A unit was given its designation in a combat already under way.
     void onJoinedCombat(GameObjectId unit);
+    /// "When a friendly unit attacks or defends alone" on `side`'s cards.
+    void fireAloneAttackDefend(GameObjectId lone, PlayerId side);
     /// One [Temporary] ability per permanent of `turn_player` (CR 816).
     void queueTemporaryAbilities(PlayerId turn_player);
     void noteCombatParticipants();                                // WhenACombatIWasInEnds

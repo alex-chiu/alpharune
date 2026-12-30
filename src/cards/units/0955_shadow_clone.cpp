@@ -13,8 +13,9 @@ namespace riftbound {
 namespace {
 
 // Token created by Zed, From the Shadows / Zed, Without a Sound / Death Mark.
-// The gallery has no entry for it; its text comes from those cards' reminder
-// text. Creators stamp this card_def_id on the token so its trigger dispatches.
+// Core Rules 187.11: a 0 [M] domainless unit token with "When I attack, you
+// may banish a unit from your trash. If you do, give me [Assault 4] this turn."
+// Creators stamp this card_def_id on the token so its trigger dispatches.
 class ShadowClone : public UnitCard {
 public:
     const CardDef& def() const override { return def_; }

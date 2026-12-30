@@ -44,12 +44,12 @@ public:
         if (conf < 1 || !gear_in_play()) return;
         // If the gear has not finished being played, its pending permanent
         // chain item must go with it so it never enters the board.
-        auto& items = ctx.state.chain.items;
-        items.erase(std::remove_if(items.begin(), items.end(),
-                        [gear](const ChainItem& it) {
-                            return it.source == gear && !it.is_ability;
-                        }),
-                    items.end());
+        // ChainManager::removeItemFrom is the one operation that takes an
+        // item off the chain.
+        std::vector<ChainItemId> drop;
+        for (const auto& it : ctx.state.chain.items)
+            if (it.source == gear && !it.is_ability) drop.push_back(it.id);
+        for (auto id : drop) ctx.executor.removeChainItem(id);
         ctx.executor.banishObject(gear);
         RIFT_TRACE(ctx.events, "RAVENBLOOM PREFECT: banished self -> banished the played gear");
     }

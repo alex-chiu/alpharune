@@ -48,11 +48,22 @@ public:
         GameObjectId picked = kInvalidId;
         if (!targets.empty()) {
             picked = targets[0];
+        } else if (ctx.state.chain.resuming.has_value() &&
+                   !ctx.state.chain.resuming->targets.empty()) {
+            // The activation-time target was dropped as illegal. Do not choose
+            // another object in its place.
+            return;
         } else {
             auto legal = enumerateLegalTargets(ctx.state, ctx.controller, 0);
             picked = pickTarget(ctx, "Malzahar (kill friendly unit/gear)", legal);
         }
-        if (picked == kInvalidId || !ctx.state.objectExists(picked)) return;
+        // The kill is the cost. A target that left the board is a mistarget:
+        // the cost was not paid, so nothing is added. A kill a replacement
+        // changes (Zhonya's Hourglass) is still paid (CR 357.2.a), so [Add]
+        // still happens.
+        if (picked == kInvalidId || !ctx.state.objectExists(picked) ||
+            !ctx.state.getObject(picked).location.has_value())
+            return;
         ctx.executor.killObject(picked);
         // [Add] [A][A] — two universal power.
         ctx.executor.addFloatingUniversalPower(ctx.controller, 2);

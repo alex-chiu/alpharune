@@ -415,6 +415,13 @@ bool TriggerManager::fireTrigger(GameObjectId source, PlayerId controller,
         if (stamp == state_.turn.turn_number + 1) return false;
         stamp = state_.turn.turn_number + 1;
     }
+    // "The first time [a player] ... each turn" (CR 383.1): stamped when the
+    // event happens, per player, whether or not the ability then resolves.
+    if (card && card->firstTimeEachTurnForController(fired)) {
+        auto& stamp = obj.card_counters[Card::firstTimeKeyFor(fired, controller)];
+        if (stamp == state_.turn.turn_number + 1) return false;
+        stamp = state_.turn.turn_number + 1;
+    }
     // "When ONE OR MORE ...": events that happen together trigger it once. An
     // ability of this source for this trigger that has not been finalized yet
     // came from the same set of events (nobody has had priority since).
@@ -901,18 +908,19 @@ void TriggerManager::onCombatStarted(const CombatStartedEvent& e) {
             fireAttackDefendTriggers(id, e.battlefield, e.attacker, e.defender);
     }
 
-    // "When a friendly unit attacks or defends alone" — fires on the side's
-    // controller's on-board cards (incl. free-standing gear) when EXACTLY ONE
-    // friendly unit participates on that side at this BF; the lone unit is the
+    // "When a friendly unit attacks or defends alone" — CR 740.2.a: a unit is
+    // alone when no other friendly unit is at the same location. CR 323.2
+    // gives every unit at a combat battlefield its controller's designation,
+    // so that is one friendly unit of that side here. The lone unit is the
     // subject. (Mask of Foresight 060.)
     std::vector<GameObjectId> side_attackers, side_defenders;
     for (auto& [id, obj] : state_.objects.onBoard()) {
         if (!obj.isUnit() || !obj.isAtBattlefield()) continue;
         auto ubf = obj.battlefieldId();
         if (!ubf || *ubf != e.battlefield) continue;
-        if (obj.combat_designation == CombatDesignation::Attacker)
+        if (obj.controller == e.attacker)
             side_attackers.push_back(id);
-        else if (obj.combat_designation == CombatDesignation::Defender)
+        else if (obj.controller == e.defender)
             side_defenders.push_back(id);
     }
     auto fireAlone = [&](GameObjectId lone, PlayerId side) {
@@ -1039,6 +1047,20 @@ void TriggerManager::fireAttackDefendTriggers(GameObjectId id, BattlefieldId bat
 
 // A unit that joined a combat already under way has just been given its
 // designation by the Cleanup (CR 323.2.a).
+void TriggerManager::fireAloneAttackDefend(GameObjectId lone, PlayerId side) {
+    std::vector<GameObjectId> watchers;
+    for (auto& [id, obj] : state_.objects.onBoard()) {
+        if (obj.controller != side || !obj.location.has_value()) continue;
+        if (obj.card_def_id == kInvalidId) continue;
+        if (cardFiresOn(card_registry_, obj.card_def_id,
+                        TriggerType::WhenAUnitAttacksOrDefendsAlone))
+            watchers.push_back(id);
+    }
+    for (auto wid : watchers)
+        fireTrigger(wid, side, 0, TriggerType::WhenAUnitAttacksOrDefendsAlone,
+                    /*subject=*/lone);
+}
+
 void TriggerManager::onJoinedCombat(GameObjectId unit) {
     if (!state_.objectExists(unit)) return;
     const auto here = state_.getObject(unit).battlefieldId();
@@ -1057,6 +1079,25 @@ void TriggerManager::onJoinedCombat(GameObjectId unit) {
             return it == counters.end() || it->second != static_cast<int>(bf_id.raw()) + 1;
         }();
         fireAttackDefendTriggers(unit, bf_id, attacker, defender);
+        // "When a friendly unit attacks or defends alone" (Mask of Foresight):
+        // a unit that joins a combat already under way attacks or defends now
+        // (CR 323.2.a). It is alone when it is the only friendly unit there
+        // (CR 740.2.a). Units that join in one Cleanup are already all there
+        // when the first "joined_combat" is announced, so two arrivals of one
+        // side do not each fire as if alone.
+        {
+            const PlayerId side = state_.getObject(unit).controller;
+            int friendly_here = 0;
+            GameObjectId lone = kInvalidId;
+            for (auto& [id, obj] : state_.objects.atLocation(
+                     LocationId{BattlefieldLocation{bf_id}})) {
+                if (!obj.isUnit() || obj.controller != side) continue;
+                ++friendly_here;
+                lone = id;
+            }
+            if (friendly_here == 1 && lone == unit)
+                fireAloneAttackDefend(unit, side);
+        }
         // "When an enemy unit attacks a battlefield you control" — once per
         // attacking unit, this one included (Nine-Tailed Fox).
         if (fresh && state_.objectExists(unit) &&

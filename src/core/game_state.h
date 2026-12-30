@@ -202,6 +202,7 @@ struct PlayerState {
     Domain spells_have_repeat_domain = Domain::Chaos; // ... and its domain ([P] default)
     int  repeat_cost_reduction = 0;            // Marai Spire (525): friendly [Repeat] costs cost N less
     bool has_reveal_peek = false;              // Void Hatchling (341): peek/recycle top before revealing
+    int  reveal_peek_count = 0;                // one look per Hatchling (CR 372)
     // "Once each turn, if you would play a token unit ..., you may play that
     // token and an additional copy of it instead." How many cards in play give
     // this player that right now (rebuilt every aura pass by each such card's
