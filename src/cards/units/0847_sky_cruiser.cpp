@@ -12,7 +12,7 @@
 namespace riftbound {
 namespace {
 
-class SkyCrusier : public UnitCard {
+class SkyCruiser : public UnitCard {
 public:
     const CardDef& def() const override { return def_; }
 
@@ -75,7 +75,7 @@ private:
 }  // anonymous namespace
 
 void register_card_847(CardRegistry& r) {
-    r.registerCard(847, std::make_unique<SkyCrusier>());
+    r.registerCard(847, std::make_unique<SkyCruiser>());
 }
 
 }  // namespace riftbound
