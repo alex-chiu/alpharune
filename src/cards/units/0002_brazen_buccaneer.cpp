@@ -14,7 +14,7 @@ namespace {
 class BrazenBuccaneer : public UnitCard {
 public:
     const CardDef& def() const override { return def_; }
-    // "As you play me, you may discard 1 as an additional cost. If you do,
+    // "As you play me, you may discard a card as an additional cost. If you do,
     //  reduce my cost by [2]." Wired via OptionalAdditionalCost.discard_cards +
     //  reduce_energy: executePlayCard offers the discard BEFORE payment and, if
     //  taken, discards 1 and stages a -2 energy discount (transient_play_discount)
@@ -42,7 +42,7 @@ private:
         d.tags = {R"RB(Pirate)RB", R"RB(Bilgewater)RB"};
         d.energy_cost = 6;
         d.might = 5;
-        d.ability_text = R"RB(As you play me, you may discard 1 as an additional cost. If you do, reduce my cost by [2].)RB";
+        d.ability_text = R"RB(As you play me, you may discard a card as an additional cost. If you do, reduce my cost by [2].)RB";
         d.image_url = R"RB(https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/d481971f7560e7235e7d6934767da18daa019eff-744x1039.png?accountingTag=RB)RB";
         return d;
     }();

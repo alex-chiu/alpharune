@@ -103,7 +103,7 @@ private:
         d.rarity = Rarity::Rare;
         d.keywords.set(Keyword::Action);
         d.keywords.set(Keyword::Hidden);
-        d.ability_text = R"RB([Hidden] (Hide now for [A] to react with later for .)
+        d.ability_text = R"RB([Hidden] (Hide now for [A] to react with later for [0].)
 [Action] (Play on your turn or in showdowns.)
 Swap the Might of two units at the same battlefield this turn.)RB";
         d.image_url = R"RB(https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/a4338f495feff5eee46d5349b5fded5e35e76176-744x1039.png)RB";

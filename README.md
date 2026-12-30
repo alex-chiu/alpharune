@@ -5,8 +5,8 @@ end-to-end. Drop-in compatible with [OpenSpiel](https://github.com/google-deepmi
 so any tree-search algorithm (MCTS, ISMCTS, CFR, …) can plug straight in.
 
 > **Disclaimer.** Released **as-is** for research and hobby use.
-> Expect rough edges in: card coverage (955 hand-authored cards; a few are
-> still stubs or carry a known engine gap, see `scripts/card_coverage.py`),
+> Expect rough edges in: card coverage (955 hand-authored cards; see
+> `scripts/card_coverage.py` for remaining engine-gap comments),
 > edge-case rules interactions, performance on stress workloads, and corners of the OpenSpiel
 > wrapper. PRs welcome; production deployment at your own risk.
 
@@ -16,20 +16,24 @@ so any tree-search algorithm (MCTS, ISMCTS, CFR, …) can plug straight in.
 
 ## What works today
 - Uses Piltover archive formatted game decks
-- **Full rules engine.** Awaken → channel → draw → main → end turn loop,
+- **Rules engine.** Awaken → channel → draw → main → end turn loop,
   FEPR chain resolution, combat with damage assignment, scoring, mulligans,
-  battlefields, gear/equip, 23 keyword mechanics, replacement effects.
+  battlefields, gear/equip, 25 keyword mechanics, replacement effects.
+  The keyword enum covers Accelerate through Flow. Deploy, Disarm, and
+  Show Off are in the Core Rules and are not implemented.
 - **955 cards**, each a hand-authored C++ class owning its own data + behavior.
   `python3 scripts/card_coverage.py` classifies every card file (implemented /
-  stub / vanilla, plus in-code gap comments); its work lists are under
-  [`docs/card-coverage/`](docs/card-coverage/).
+  engine-handled / stub / vanilla, plus in-code gap comments); its work lists
+  are under [`docs/card-coverage/`](docs/card-coverage/).
 - **Deterministic.** Given a seed, the same game replays identically.
 - **OpenSpiel integration.** `RiftboundGame` / `RiftboundState` implement
   the OpenSpiel `Game` / `State` interfaces. MCTS, ISMCTS, and random
   agents work out of the box.
 - **HTML replays.** Per-game rendered HTML with board snapshots,
   decision points, trace log, arrow-key navigation.
-- **855 unit tests** covering engine behavior + card mechanics.
+- **3,638 unit tests** in `riftbound_tests` (one further case is disabled),
+  covering engine behavior + card mechanics. The OpenSpiel wrapper has its own
+  `riftbound_openspiel_tests` binary.
 - **Engine-fiber step machine.** `boost::context::fiber`-based cooperative
   yields at decision points. No OS thread per game state, supports
   thousands of `Clone()` calls per decision for branching search.
@@ -204,7 +208,7 @@ python3 scripts/fetch_cards.py
 | Script | Purpose |
 |---|---|
 | `scripts/fetch_cards.py` | Scrape Riftbound's official gallery into `cards/raw/gallery_raw.json`. Reference data for authoring new cards; not consumed by the engine. |
-| `scripts/card_coverage.py` | Classify every `src/cards/<type>/<id>_<slug>.cpp` (implemented / metadata-only / stub / vanilla) and its in-code gap comments; exits non-zero while any card is a stub. `--write-lists` refreshes `docs/card-coverage/`. |
+| `scripts/card_coverage.py` | Classify every `src/cards/<type>/<id>_<slug>.cpp` (implemented / engine-handled / metadata-only / stub / vanilla) and its in-code gap comments; exits non-zero while any card is a stub. `--write-lists` refreshes `docs/card-coverage/`. |
 | `scripts/generate_replays.py` | Run `build/riftbound --render-html on` once per deck pair under `decks/` (the binary plays one pair per run) and file the HTML replays per pair. Visual V&V after card changes. |
 | `scripts/rules_to_md.py` | Regenerate `rules/core-rules.md` from the rules PDF. |
 

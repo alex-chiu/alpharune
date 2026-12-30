@@ -3,6 +3,8 @@
 Generated from `cards/card_index.json` (via `scripts/fetch_cards.py`) against the card classes in `src/cards/`.
 Rules sources: `rules/core-rules.md` (2026-10-09), `rules/patch-notes/`, `errata/`.
 
+The mechanic table below was checked against the current card classes. Vendetta cards for Empower, Flow, Burn, Skip, Name, Ignore, and untargetable text are in this pool. Radiance cards are not.
+
 ## Status
 
 | | Vendetta (VEN) | Radiance (RAD) |
@@ -23,20 +25,20 @@ Radiance gallery data is pre-release and dirty: 21 cards carried the wrong card 
 
 | Mechanic | VEN | RAD | Core rule | Engine today |
 |---|---|---|---|---|
-| Empower | 54 | 1 | 442 + Empowered state | missing |
-| Flow | 17 | 0 | keyword (play from trash for Flow cost, then banish) | missing |
-| Burn | 8 | 0 | game action (top X of Main Deck to trash) | missing |
-| Deploy | 0 | 22 | keyword on gear (lives at a battlefield; killed when an opponent holds) | missing |
-| Disarm | 0 | 7 | keyword (attack trigger, -N Might, stacks) | missing |
-| Show Off | 0 | 3 | keyword (reveal from hand or pick friendly object; locks info) | missing |
-| Skip | 1 | 0 | replacement: skip a turn step | missing |
-| Name | 1 | 0 | 759 naming cards/types/tags | missing |
-| Ignore | 3 | 0 | 764 ignoring effects | missing |
-| Untargetable | 2 | 0 | 756 | partial (`canBeChosenByEnemy`) |
-| Pick | 0 | 3 | non-target choice | covered by `pickTarget` helpers (non-target semantics to verify) |
-| New choices | 1 | 0 | making new choices (all re-chosen) | exists for Mystic Reversal; needs the Radiance all-or-nothing model |
-| Becomes unit | 0 | 1 | 177 multiple types; 143.5 units can't be attached | missing |
-| Legend Zone | 0 | 1 | 103.1 extra deckbuilding choice (Neeko) | missing |
+| Empower | 54 | 1 | 442 + Empowered state | present (`Keyword::Empower`, `empowerSpec`) |
+| Flow | 17 | 0 | keyword (play from trash for Flow cost, then banish) | present (`Keyword::Flow`, `flowCost`) |
+| Burn | 8 | 0 | game action (top X of Main Deck to trash) | present (`EffectExecutor::burn`) |
+| Deploy | 0 | 22 | keyword on gear (lives at a battlefield; killed when an opponent holds) | missing (Radiance; not in this pool) |
+| Disarm | 0 | 7 | keyword (attack trigger, -N Might, stacks) | missing (Radiance; not in this pool) |
+| Show Off | 0 | 3 | keyword (reveal from hand or pick friendly object; locks info) | missing (Radiance; not in this pool) |
+| Skip | 1 | 0 | replacement: skip a turn step | present (Endless Riches sets `skip_draw_phase`) |
+| Name | 1 | 0 | 759 naming cards/types/tags | present (The List names a tag; Fallen Feline names a spell) |
+| Ignore | 3 | 0 | 764 ignoring effects | present where a Vendetta card prints it (Decree of Insight ignores Deflect) |
+| Untargetable | 2 | 0 | 756 | present (`canBeChosenByEnemy` and the board flag it feeds) |
+| Pick | 0 | 3 | non-target choice | Radiance; not in this pool |
+| New choices | 1 | 0 | making new choices (all re-chosen) | present for Mystic Reversal; Radiance cards are not in this pool |
+| Becomes unit | 0 | 1 | 177 multiple types; 143.5 units can't be attached | missing (Radiance; not in this pool) |
+| Legend Zone | 0 | 1 | 103.1 extra deckbuilding choice (Neeko) | missing (Radiance; not in this pool) |
 
 New tokens referenced: Recruit, Bomb, Mech, Clone, Tentacle (Gold and Bird already exist).
 
@@ -52,7 +54,7 @@ Rules changes that touch existing engine behavior (see patch notes): energy/powe
 ## Open
 
 - **Existing-card text drift.** ~45 older cards differ between the gallery and the engine beyond templating (e.g. Teemo Strategist, Jax Unmatched, Sona Harmonious, Void Gate, Tianna Crownguard). The gallery lags the errata documents in places, so each needs adjudicating against the errata before changing behavior.
-- **[Deflect] costs are not charged** by the engine (the value is tracked only), which predates this update and affects several Vendetta cards that grant or ignore Deflect.
+- **[Deflect] costs are charged** when a spell or ability chooses a unit with Deflect. Decree of Insight ignores that cost.
 
 ## Vendetta — new cards
 
@@ -118,7 +120,7 @@ Rules changes that touch existing engine behavior (see patch notes): energy/powe
 | ven-057-166 | Covert Informant | unit | 3+1P | 4 | mind | Empower |
 | ven-058-166 | Patched Porobot | unit | 2 | 2 | mind |  |
 | ven-059-166 | Shock Blast | spell | 3+1P |  | mind | Empower |
-| ven-060-166 | Sky Crusier | unit | 4+1P | 3 | mind |  |
+| ven-060-166 | Sky Cruiser | unit | 4+1P | 3 | mind |  |
 | ven-061-166 | Decree of Insight | spell | 1 |  | mind | Ignore |
 | ven-062-166 | Hextech Formula | gear | 2 |  | mind | Empower |
 | ven-063-166 | Nasus, Guardian of Knowledge | unit (champion) | 5+1P | 6 | mind |  |

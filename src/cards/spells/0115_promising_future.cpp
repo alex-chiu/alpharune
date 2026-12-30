@@ -18,7 +18,7 @@ public:
     // "Each player looks at the top 5 cards of their Main Deck, banishes one of
     // them, then recycles the rest. Starting with the next player, each player
     // plays those cards [the banished card], ignoring Energy costs."
-    // (Power cost approximated as free.)
+    // Power costs are still paid; only Energy is ignored.
     //
     // Resumable: rp0 prompt controller to banish one of their top 5; rp1 apply
     // controller's banish + recycle rest, prompt opponent; rp2 apply opponent's
