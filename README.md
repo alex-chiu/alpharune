@@ -31,7 +31,7 @@ so any tree-search algorithm (MCTS, ISMCTS, CFR, …) can plug straight in.
   agents work out of the box.
 - **HTML replays.** Per-game rendered HTML with board snapshots,
   decision points, trace log, arrow-key navigation.
-- **3,638 unit tests** in `riftbound_tests` (one further case is disabled),
+- **3,641 unit tests** in `riftbound_tests` (one further case is disabled),
   covering engine behavior + card mechanics. The OpenSpiel wrapper has its own
   `riftbound_openspiel_tests` binary.
 - **Engine-fiber step machine.** `boost::context::fiber`-based cooperative
