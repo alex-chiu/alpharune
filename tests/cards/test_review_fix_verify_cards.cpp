@@ -4983,73 +4983,73 @@ TEST_F(VerifyCardsTest, Pin_BlindFury_TheCastersVoidHatchlingDoesNotLook) {
 }
 
 // "Look at the top N ... You may reveal a <card> from among them and draw it.
-//  Recycle the rest." (381, 594, 613, 626, 741): no Hatchling look — the card
-// was picked from cards already looked at, and recycling the top one first
-// changes no zone.
-TEST_F(VerifyCardsTest, Pin_OrnnBlacksmith_RevealingFromAmongLookedAtCardsHasNoHatchlingLook) {
+//  Recycle the rest." (381, 594, 613, 626, 741): the look is private. Revealing
+// the chosen card is a reveal from the deck (CR 425.1), so Void Hatchling looks
+// first. Leaving the top card keeps the rest of the effect as printed.
+TEST_F(VerifyCardsTest, OrnnBlacksmith_RevealingFromAmongLookedAtCardsAsksHatchlingLook) {
     withVoidHatchling();
     auto ornn = addUnit(P1, kOrnnBlacksmith, 0);
     addToDeck(P1, kMeditation);
     auto gear = addToDeck(P1, kSerratedDirk);
     auto top = addToDeck(P1, kMeditation);
-    EnginePathAgent agent(EnginePathAgent::choosing(gear, EnginePathAgent::May::Yes));
+    EnginePathAgent agent(pickingThen(gear, {1, 0}));   // yes; leave the top card
     fireTriggerThroughEngine(ornn, TriggerType::WhenYouPlayMe, &agent);
-    EXPECT_FALSE(askedHatchlingLook(agent));
+    EXPECT_TRUE(askedHatchlingLook(agent));
     EXPECT_TRUE(inHand(P1, gear));
     EXPECT_TRUE(inDeck(P1, top));
     EXPECT_EQ(deckSize(P1), 2);
 }
 
-TEST_F(VerifyCardsTest, Pin_DoubleTrouble_RevealingFromAmongLookedAtCardsHasNoHatchlingLook) {
+TEST_F(VerifyCardsTest, DoubleTrouble_RevealingFromAmongLookedAtCardsAsksHatchlingLook) {
     withVoidHatchling();
     addToDeck(P1, kMeditation);
     auto unit = addToDeck(P1, kShipyardSkulker);
     auto top = addToDeck(P1, kMeditation);
-    EnginePathAgent agent(EnginePathAgent::choosing(unit, EnginePathAgent::May::Yes));
+    EnginePathAgent agent(pickingThen(unit, {1, 0}));
     playThroughEngine(addToHand(P1, kDoubleTrouble), &agent);
-    EXPECT_FALSE(askedHatchlingLook(agent));
+    EXPECT_TRUE(askedHatchlingLook(agent));
     EXPECT_TRUE(inHand(P1, unit));
     EXPECT_TRUE(inDeck(P1, top));
     EXPECT_EQ(deckSize(P1), 2);
 }
 
-TEST_F(VerifyCardsTest, Pin_IvernNurturer_RevealingFromAmongLookedAtCardsHasNoHatchlingLook) {
+TEST_F(VerifyCardsTest, IvernNurturer_RevealingFromAmongLookedAtCardsAsksHatchlingLook) {
     withVoidHatchling();
     auto ivern = addUnit(P1, kIvernNurturer, 0);
     addToDeck(P1, kMeditation);
     auto unit = addToDeck(P1, kShipyardSkulker);
     auto top = addToDeck(P1, kMeditation);
-    EnginePathAgent agent(EnginePathAgent::choosing(unit));
+    EnginePathAgent agent(pickingThen(unit, {0}));
     fireTriggerThroughEngine(ivern, TriggerType::WhenYouPlayMe, &agent);
-    EXPECT_FALSE(askedHatchlingLook(agent));
+    EXPECT_TRUE(askedHatchlingLook(agent));
     EXPECT_TRUE(inHand(P1, unit));
     EXPECT_TRUE(inDeck(P1, top));
     EXPECT_EQ(deckSize(P1), 2);
 }
 
-TEST_F(VerifyCardsTest, Pin_FateWeaver_RevealingFromAmongLookedAtCardsHasNoHatchlingLook) {
+TEST_F(VerifyCardsTest, FateWeaver_RevealingFromAmongLookedAtCardsAsksHatchlingLook) {
     withVoidHatchling();
     auto weaver = addUnit(P1, kFateWeaver, 0);
     addToDeck(P1, kMeditation);
     auto big_spell = addToDeck(P1, kPromisingFuture);        // a spell costing [5]
     auto top = addToDeck(P1, kMeditation);
-    EnginePathAgent agent(EnginePathAgent::choosing(big_spell, EnginePathAgent::May::Yes));
+    EnginePathAgent agent(pickingThen(big_spell, {1, 0}));
     fireTriggerThroughEngine(weaver, TriggerType::WhenYouPlayMe, &agent);
-    EXPECT_FALSE(askedHatchlingLook(agent));
+    EXPECT_TRUE(askedHatchlingLook(agent));
     EXPECT_TRUE(inHand(P1, big_spell));
     EXPECT_TRUE(inDeck(P1, top));
     EXPECT_EQ(deckSize(P1), 2);
 }
 
-TEST_F(VerifyCardsTest, Pin_RiftHerald_RevealingFromAmongLookedAtCardsHasNoHatchlingLook) {
+TEST_F(VerifyCardsTest, RiftHerald_RevealingFromAmongLookedAtCardsAsksHatchlingLook) {
     withVoidHatchling();
     auto herald = addUnit(P1, kRiftHerald, 0, 0);
     addToDeck(P1, kMeditation);
     auto unit = addToDeck(P1, kShipyardSkulker);
     auto top = addToDeck(P1, kMeditation);
-    EnginePathAgent agent(EnginePathAgent::choosing(unit, EnginePathAgent::May::Yes));
+    EnginePathAgent agent(pickingThen(unit, {1, 0}));
     fireTriggerThroughEngine(herald, TriggerType::WhenIMoveToFB, &agent);
-    EXPECT_FALSE(askedHatchlingLook(agent));
+    EXPECT_TRUE(askedHatchlingLook(agent));
     EXPECT_TRUE(inHand(P1, unit));
     EXPECT_TRUE(inDeck(P1, top));
     EXPECT_EQ(deckSize(P1), 2);

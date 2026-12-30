@@ -18,9 +18,14 @@ public:
     // time each turn, they draw 1." Fired from the "chosen_by_controller"
     // event (WhenAFriendlyUnitChosenHere; the chosen unit is the subject),
     // which abilities emit too: triggerCondition keeps only a SPELL's choice.
-    // Once per turn per player via a turn-stamped card_counter.
+    // "The first time each turn" is stamped when the choice happens, per
+    // player (CR 383.1), so a second choice before the first ability resolves
+    // does not queue another trigger.
     TriggerType triggerType() const override {
         return TriggerType::WhenAFriendlyUnitChosenHere;
+    }
+    bool firstTimeEachTurnForController(TriggerType trigger) const override {
+        return trigger == TriggerType::WhenAFriendlyUnitChosenHere;
     }
     bool triggerCondition(const GameState& state, GameObjectId /*source*/,
                           PlayerId controller, TriggerType /*trigger*/,
@@ -40,12 +45,6 @@ public:
     }
     void onTrigger(CardContext& ctx, const std::vector<GameObjectId>&) override {
         if (!ctx.state.objectExists(ctx.source)) return;
-        auto& me = ctx.state.getObject(ctx.source);
-        const int stamp = ctx.state.turn.turn_number + 1;  // +1 so default 0 = never
-        const std::string key = "__dreaming_tree_drew_p" +
-            std::to_string(static_cast<int>(ctx.controller));
-        if (me.card_counters[key] == stamp) return;  // already drew this turn
-        me.card_counters[key] = stamp;
         ctx.executor.drawCards(ctx.controller, 1);
         RIFT_TRACE(ctx.events, "THE DREAMING TREE: first friendly-unit choice here -> draw 1");
     }

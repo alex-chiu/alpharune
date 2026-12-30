@@ -21,13 +21,16 @@ class VoidHatchling : public UnitCard {
 public:
     const CardDef& def() const override { return def_; }
     void applyPassiveAura(GameState& state, PlayerId controller) const override {
+        int n = 0;
         for (const auto& [id, obj] : state.objects.onBoard()) {
             if (obj.card_def_id == cardDefId() && obj.controller == controller &&
-                obj.location.has_value()) {
-                state.player(controller).has_reveal_peek = true;
-                return;
-            }
+                obj.location.has_value())
+                ++n;
         }
+        if (n == 0) return;
+        auto& ps = state.player(controller);
+        ps.reveal_peek_count += n;
+        ps.has_reveal_peek = true;
     }
 private:
     const CardDef def_ = [] {

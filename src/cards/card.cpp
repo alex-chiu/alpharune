@@ -99,8 +99,13 @@ void Card::forgetPlayPayments(GameState& state, const Card* card, PlayerId playe
     // "The first time I ... each turn" belongs to the object's life on the
     // board: played again, it is a new object (CR 124.1).
     if (card)
-        for (TriggerType t : card->triggerTypes())
+        for (TriggerType t : card->triggerTypes()) {
             if (card->firstTimeEachTurn(t)) counters.erase(firstTimeKey(t));
+            if (card->firstTimeEachTurnForController(t)) {
+                counters.erase(firstTimeKeyFor(t, PlayerId::Player1));
+                counters.erase(firstTimeKeyFor(t, PlayerId::Player2));
+            }
+        }
     // "Played from facedown" belongs to one play too (GameEngine::
     // executePlayFromHidden stamps it right after this): a card returned and
     // played again the same turn is not bound to that battlefield (CR

@@ -56,6 +56,11 @@ public:
             for (const auto& t : ctx.state.getObject(drafted).tags)
                 if (t == "Bird" || t == "Cat" || t == "Dog" || t == "Poro") themed = true;
 
+        // The look was private. Revealing the chosen unit is a reveal from
+        // the deck (CR 425.1), so Void Hatchling looks first, while the cards
+        // are still on the deck.
+        if (drafted != kInvalidId) ctx.executor.lookBeforeReveal(ctx.controller);
+
         for (auto id : top3)
             deck::take(ctx.state, id, deck::Place::Held, knowledge::only(ctx.controller),
                        /*slot_public=*/false);
@@ -64,11 +69,6 @@ public:
             if (id != drafted) rest.push_back(id);
         if (drafted != kInvalidId) {
             auto& obj = ctx.state.getObject(drafted);
-            // No EffectExecutor::lookBeforeReveal (Void Hatchling 341) here: the
-            // card revealed was picked from cards already looked at, so a look at
-            // the top card shows nothing new, and recycling it first changes no
-            // zone — "Recycle the rest" puts it on the bottom anyway, and if it is
-            // the picked card it is drawn anyway.
             // Only the drawn card is revealed; the rest were just looked at.
             ctx.events.emit(CardRevealedEvent{
                 drafted, obj.card_def_id, obj.owner,

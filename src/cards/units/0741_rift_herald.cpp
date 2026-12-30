@@ -78,6 +78,10 @@ private:
         // Take the looked-at cards off the deck, recycle the ones not drawn,
         // then reveal the chosen unit, put it back on top and draw it, so the
         // draw is a real draw (draw count, "when you draw" triggers).
+        // The look was private. Revealing the chosen unit is a reveal from the
+        // deck (CR 425.1), so Void Hatchling looks first, while the cards are
+        // still on the deck.
+        if (drawn != kInvalidId) ctx.executor.lookBeforeReveal(ctx.controller);
         std::vector<GameObjectId> rest;
         for (auto cid : looked) {
             deck::take(ctx.state, cid, deck::Place::Held, knowledge::only(ctx.controller),
@@ -87,11 +91,6 @@ private:
         if (!rest.empty()) ctx.executor.recycleCards(ctx.controller, rest);
         if (drawn != kInvalidId) {
             const auto& obj = ctx.state.getObject(drawn);
-            // No EffectExecutor::lookBeforeReveal (Void Hatchling 341) here: the
-            // card revealed was picked from cards already looked at, so a look at
-            // the top card shows nothing new, and recycling it first changes no
-            // zone — "Recycle the rest" puts it on the bottom anyway, and if it is
-            // the picked card it is drawn anyway.
             ctx.events.emit(CardRevealedEvent{
                 drawn, obj.card_def_id, obj.owner,
                 /*revealed_to_all=*/true, /*revealed_to=*/ctx.controller,
