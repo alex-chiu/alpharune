@@ -108,9 +108,6 @@ public:
             ctx.executor.dealDamage(id, 2, ctx.source);
             hit.push_back(id);
         }
-        {   // the batch is for these kills only
-            ctx.executor.killLethallyDamagedTogether(hit);   // they die at the same time
-        }
     }
 private:
     static constexpr size_t kInstances = 6;

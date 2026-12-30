@@ -704,14 +704,9 @@ int EffectExecutor::scorePoints(PlayerId player, int amount) {
                      std::to_string(amount) + " via effect -> " + std::to_string(ps.score));
     events_.emit(PointsGainedEvent{player, amount, ps.score});
     // CR 466.1.a.1: points from effects have no Winning Point restriction.
-    const auto& opp = state_.player(opponent(player));
-    if (!state_.game_over && ps.score >= effectiveVictoryScore() && ps.score > opp.score) {
-        state_.game_over = true;
-        state_.winner = player;
-        state_.game_over_reason = std::string(toString(player)) + " reached " +
-                                   std::to_string(ps.score) + " points";
-        events_.emit(GameOverEvent{player, state_.game_over_reason});
-    }
+    // CR 194.2, 323.1, 474: reaching the Victory Score is a win declared in a
+    // cleanup, not as the point is gained. Score abilities queued by this
+    // gain still have to be handled (CR 321, 473).
     return amount;
 }
 
@@ -1524,6 +1519,11 @@ deathReplacementCandidates(const GameState& state, const EffectExecutor& exec,
         const Card* card = exec.cardFor(state.getObject(sid).card_def_id);
         if (!card || !card->hasReplacementEffect()) continue;
         if (!card->replacementApplies(state, sid, controller, unit_id)) continue;
+        // A payment the replacement needs may be reachable only through [Add]
+        // abilities, which the state-only check cannot see.
+        if (!card->replacementPaymentAvailable(const_cast<EffectExecutor&>(exec), state, sid,
+                                               controller, unit_id))
+            continue;
         candidates.push_back({Kind::Card, sid, {}, state.getObject(sid).name});
     }
     return candidates;

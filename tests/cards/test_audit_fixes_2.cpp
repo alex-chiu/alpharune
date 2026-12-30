@@ -159,8 +159,10 @@ TEST_F(AuditFix2Test, FallingStar_SixDamageKillsLowMightUnit) {
 
     EffectExecutor exec(state, events, card_db);
     invokeOnResolve(spell, kFallingStar, P1, {}, exec);
-    // 3 (first) doesn't kill a 4-might unit; second 3 -> 6 >= 4 -> killed.
-    EXPECT_EQ(state.getObject(u1).zone, ZoneType::Trash);
+    // 3 (first) is not lethal for a 4-might unit; the second 3 marks 6.
+    // Lethal damage kills in a cleanup (CR 142.4.a), not as the spell resolves.
+    EXPECT_EQ(state.getObject(u1).damage_marked, 6);
+    EXPECT_TRUE(state.getObject(u1).location.has_value());
 }
 
 TEST_F(AuditFix2Test, FallingStar_NoUnitsIsNoOp) {

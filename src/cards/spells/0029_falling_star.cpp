@@ -61,7 +61,6 @@ public:
         for (GameObjectId t : {a, b})
             if (t != kInvalidId && ctx.state.objectExists(t))
                 ctx.executor.dealDamage(t, 3, ctx.source);
-        ctx.executor.killLethallyDamagedTogether({a, b});
     }
 private:
     const CardDef def_ = [] {

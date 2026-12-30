@@ -226,9 +226,10 @@ TEST_F(AuditFix6Test, BellowsBreath_KillsLethalUnit) {
     EffectExecutor exec(state, events, card_db);
     invokeOnResolve(src, kBellowsBreath, P1, {a}, exec);
 
-    // killObject routes a non-token dead unit to its owner's trash.
-    EXPECT_EQ(state.getObject(a).zone, ZoneType::Trash);
-    EXPECT_TRUE(inTrash(P2, a));
+    // 1 damage is lethal for a 1-might unit. The kill is a cleanup (CR 142.4.a).
+    EXPECT_EQ(state.getObject(a).damage_marked, 1);
+    EXPECT_TRUE(state.getObject(a).location.has_value());
+    EXPECT_FALSE(inTrash(P2, a));
 }
 
 // No targets → no-op (optional spell with no chosen targets).

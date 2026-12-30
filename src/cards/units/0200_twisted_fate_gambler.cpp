@@ -89,9 +89,6 @@ public:
             }
             std::sort(hit.begin(), hit.end());
             for (auto id : hit) ctx.executor.dealDamage(id, id == focus ? 2 : 1, ctx.source);
-            {   // the batch is for these kills only
-                ctx.executor.killLethallyDamagedTogether(hit);   // they die at the same time
-            }
         } else if (payoff & kMind) {
             if (finalizingChoices(ctx)) return;    // nothing to choose
             ctx.executor.drawCards(ctx.controller, 1);

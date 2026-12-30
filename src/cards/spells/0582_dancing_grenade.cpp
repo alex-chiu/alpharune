@@ -84,8 +84,6 @@ public:
         const int dmg = 2 + prior_hits;  // +1 Bonus Damage per prior hit this turn
         ctx.executor.dealDamage(picked, dmg, ctx.source);
         RIFT_TRACE(ctx.events, "DANCING GRENADE: deal " + std::to_string(dmg));
-        if (ctx.state.objectExists(picked) && ctx.state.getObject(picked).hasLethalDamage())
-            ctx.executor.killObject(picked);
 
         // "Its controller may play this spell again for [A]."
         if (!ri.has_value()) return;

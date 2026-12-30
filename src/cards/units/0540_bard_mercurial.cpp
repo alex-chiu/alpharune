@@ -81,13 +81,10 @@ public:
     }
 
     void onTrigger(CardContext& ctx, const std::vector<GameObjectId>& /*targets*/) override {
-        if (finalizingChoices(ctx)) return;   // the choices below are made as this resolves
-
         // "move any number of your units to an open battlefield": the
-        // controller picks the battlefield, then the units, as this resolves.
+        // controller picks the battlefield, then the units, as this is finalized.
         const auto open = openBattlefields(ctx.state);
-        if (open.empty()) return;
-        BattlefieldId dest = open.front();
+        BattlefieldId dest = open.empty() ? kInvalidId : open.front();
         if (open.size() > 1) {
             std::vector<std::string> labels;
             for (auto bf : open) labels.push_back("Battlefield #" + toString(bf));
@@ -97,16 +94,21 @@ public:
             if (static_cast<size_t>(mode) < open.size()) dest = open[static_cast<size_t>(mode)];
         }
         auto movable = [&](GameObjectId id) {
-            if (!ctx.state.objectExists(id)) return false;
+            if (dest == kInvalidId || !ctx.state.objectExists(id)) return false;
             const auto& obj = ctx.state.getObject(id);
             return obj.isUnit() && obj.controller == ctx.controller &&
                    obj.location.has_value() && obj.battlefieldId() != dest;
         };
         std::vector<GameObjectId> units;
-        for (auto& [id, obj] : ctx.state.objects.onBoard())
-            if (movable(id)) units.push_back(id);
+        if (dest != kInvalidId) {
+            for (auto& [id, obj] : ctx.state.objects.onBoard())
+                if (movable(id)) units.push_back(id);
+        }
+        // No open battlefield: an empty list, so the helper stores "nothing to
+        // decide" and the finalize pass still reaches its marker.
         auto picked = selectSeveral(ctx, "Bard, Mercurial: move a unit there", units);
         if (!picked.has_value()) return;      // waiting for the agent
+        if (finalizingChoices(ctx)) return;   // choices end here (CR 383.3)
         int moved = 0;
         for (auto id : *picked) {
             if (!movable(id)) continue;

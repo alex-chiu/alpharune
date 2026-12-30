@@ -25,10 +25,14 @@ public:
     }
     void onTrigger(CardContext& ctx, const std::vector<GameObjectId>& /*targets*/) override {
         KeywordSet kw; kw.set(Keyword::Deflect);
+        // No location is printed: base or a battlefield its controller controls (CR 355.2.a).
+        // At resolution: an effect play's location is chosen as it plays (CR 420.3.b.2).
+        const int dest = pickTokenDest(*this, ctx, "Trapping Grounds: play the Bird to");
+        if (dest < 0) return;
         ctx.executor.createToken(ctx.controller, CardType::Unit, "Bird",
                                   /*might=*/1, /*tags=*/{"Bird"}, kw,
-                                  BaseLocation{ctx.controller},
-                                  /*enter_ready=*/false);
+                                  destLocation(ctx.controller, dest),
+                                  /*enter_ready=*/false, tokenPlayLocations(ctx));
         RIFT_TRACE(ctx.events, "TRAPPING GROUNDS: conquer with 3+ excess damage -> 1[M] Bird w/ [Deflect]");
     }
 private:

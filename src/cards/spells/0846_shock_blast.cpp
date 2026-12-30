@@ -34,8 +34,6 @@ public:
         GameObjectId picked = pickTarget(ctx, "Shock Blast", legal);
         if (picked == kInvalidId || !ctx.state.objectExists(picked)) return;
         ctx.executor.dealDamage(picked, 4, ctx.source);
-        if (ctx.state.objectExists(picked) && ctx.state.getObject(picked).hasLethalDamage())
-            ctx.executor.killObject(picked);
     }
 private:
     const CardDef def_ = [] {

@@ -28,22 +28,19 @@ public:
     TargetRequirements getTargetRequirements() const override {
         return TargetRequirements{.count = 1, .must_be_gear = true};
     }
-    // "Another gear": target enumeration is not told which object is
-    // activating, so a controller's own Hextech Formulas are only offered when
-    // they control two or more (one can then choose the other); onActivate
-    // rejects the activating copy itself.
+    // "Another gear": the activating object is left out of the target list.
     std::vector<GameObjectId> enumerateLegalTargets(
         const GameState& state, PlayerId controller) const override {
-        int own_formulas = 0;
-        for (const auto& [id, obj] : state.objects.onBoard())
-            if (obj.isGear() && obj.location.has_value() && obj.controller == controller &&
-                obj.card_def_id == cardDefId()) ++own_formulas;
+        return enumerateLegalTargets(state, controller, 0, kInvalidId);
+    }
+    std::vector<GameObjectId> enumerateLegalTargets(
+        const GameState& state, PlayerId controller, int /*ability_index*/,
+        GameObjectId source) const override {
         std::vector<GameObjectId> out;
         for (const auto& [id, obj] : state.objects.onBoard()) {
             if (!obj.isGear() || !obj.location.has_value()) continue;
+            if (id == source) continue;   // "another gear"
             if (obj.controller != controller && obj.untargetable_by_enemy) continue;
-            if (obj.controller == controller && obj.card_def_id == cardDefId() &&
-                own_formulas < 2) continue;
             out.push_back(id);
         }
         std::sort(out.begin(), out.end());

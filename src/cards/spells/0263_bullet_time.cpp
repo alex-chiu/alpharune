@@ -43,11 +43,11 @@ public:
 
         // "Pay any amount of [A]": up to all the Power the controller can
         // pay — floating Power plus every rune in base, ready or exhausted
-        // (CR 164.2.b). pickXAmount publishes one int-coded MakeChoice per X
-        // and the action vocabulary has 16 int slots (0..15), so X is capped
-        // at 15.
+        // (CR 164.2.b). X runs up to what is payable, capped at 64 so the
+        // prompt stays finite. Values above 15 share a slot and are told
+        // apart by twin number.
         // [Add] abilities count: the payment may use them (CR 357.1.a; M2).
-        const int max_x = ctx.executor.maxPayableAnyPower(ctx.controller, 15);
+        const int max_x = ctx.executor.maxPayableAnyPower(ctx.controller, 64);
         int x = pickXAmount(ctx, "Bullet Time: X power", 0, max_x);
         if (x < 0) return;  // pending choice
         if (x == 0) {

@@ -33,9 +33,6 @@ public:
             if (ctx.state.objectExists(id))
                 ctx.executor.dealDamage(id, 1, ctx.source);
         }
-        {   // the batch is for these kills only
-            ctx.executor.killLethallyDamagedTogether(units_here);   // they die at the same time
-        }
         RIFT_TRACE(ctx.events, "FROZEN FORTRESS: dealt 1 to each unit here");
     }
     TriggerType triggerType() const override { return TriggerType::AtStartOfBeginning; }

@@ -302,7 +302,10 @@ TEST_F(ElderDragonShieldTest,
     CardContext ctx{s, events, exec, P1, dragon};
     card->onTrigger(ctx, {});
 
-    // Mouser is dead (in trash) — natural lethal at 1/1.
+    // Natural lethal at 1/1: the damage is marked now and the cleanup kills.
+    ASSERT_TRUE(s.objectExists(mouser));
+    EXPECT_EQ(s.getObject(mouser).damage_marked, 1);
+    engine_->testHook_processLethalDamage();
     EXPECT_FALSE(s.objectExists(mouser) &&
                  s.getObject(mouser).zone == ZoneType::BattlefieldZone)
         << "Mouser at base might 1 takes 1 dmg → natural lethal → killed";
@@ -404,6 +407,7 @@ TEST_F(ElderDragonShieldTest, OnPlayTriggerHitsEnemyAtBaseAndBattlefield) {
     ASSERT_NE(card, nullptr);
     CardContext ctx{s, events, exec, P1, dragon};
     card->onTrigger(ctx, {});
+    engine_->testHook_processLethalDamage();
 
     // All three Mousers (base, BF0, BF1) hit lethally for Mouser at
     // 1 might → all three should be dead. Pre-fix the base_mouser

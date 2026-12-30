@@ -23,8 +23,6 @@ public:
         if (targets.empty() || !ctx.state.objectExists(targets[0])) return;
         ctx.state.getObject(targets[0]).banish_if_would_die_this_turn = true;
         ctx.executor.dealDamage(targets[0], 3, ctx.source);
-        if (ctx.state.getObject(targets[0]).hasLethalDamage())
-            ctx.executor.killObject(targets[0]);   // banished by the replacement
     }
     TargetRequirements getTargetRequirements() const override {
         return TargetRequirements{.count = 1, .must_be_unit = true, .must_be_at_battlefield = true};

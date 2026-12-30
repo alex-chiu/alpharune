@@ -3264,12 +3264,6 @@ TEST_F(SweepCostsTest, Removal_NoRegisteredTriggerLosesAnEffectExceptTheListedOn
         // [Hidden] revealed this way, then recycle the revealed cards."
         // No enemy unit he can choose: no reveal, no recycle.
         "Teemo, Strategist (121)",
-        // "At the start of your Beginning Phase, recycle 3 from your trash."
-        // The three cards are targets (CR 355.10.a); with fewer than three
-        // in the trash the third has no legal choice and the ability is
-        // removed (CR 403.4), so the ones there are not recycled (judge
-        // question 15; batch M1).
-        "Dr. Mundo, Expert (109)",
     };
     std::string extra, gone;
     for (const auto& d : differs) if (!listed.count(d)) extra += "\n  " + d;
@@ -3459,6 +3453,9 @@ TEST_F(SweepCostsTest, Removal_NoRegisteredTriggerWithNothingToDecideIsFinalized
         // "When I attack, deal 5 damage split among any number of enemy units
         // here." — any number: none is legal with no enemy unit there.
         "Volibear, Furious (41) trigger 4",
+        // "At the start of your Beginning Phase, recycle 3 from your trash."
+        // An empty trash recycles nothing (CR 417.6).
+        "Dr. Mundo, Expert (109) trigger 19",
     };
     std::string extra, gone;
     for (const auto& d : idle) if (!listed.count(d)) extra += "\n  " + d;

@@ -80,9 +80,6 @@ public:
         ctx.executor.dealDamage(enemy, friendly_might, ctx.source);
         ctx.executor.dealDamage(friendly, enemy_might, ctx.source);
         // Inline kill-on-lethal (test fixture bypasses cleanup).
-        {   // the batch is for these kills only
-            ctx.executor.killLethallyDamagedTogether(std::vector<GameObjectId>{enemy, friendly});   // they die at the same time
-        }
     }
 private:
     const CardDef def_ = [] {

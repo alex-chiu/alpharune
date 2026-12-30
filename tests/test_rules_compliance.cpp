@@ -577,13 +577,15 @@ TEST_F(RulesComplianceTest, EffectScoring_RespectsCantGainPoints) {
 
 TEST_F(RulesComplianceTest, EffectScoring_WinsImmediatelyAtVictoryScore) {
     // CR 466.1.a.1: points from effects have no Winning Point restriction.
+    // CR 194.2, 323.1, 474: the win is declared in a cleanup, not as the
+    // point is gained. A bare executor does not run that cleanup.
     makeEngine();
     setLegend(P1); setLegend(P2);
     EffectExecutor exec(s(), events, card_db, &card_registry);
     s().player(P1).score = s().mode.victory_score - 1;
     EXPECT_EQ(exec.scorePoints(P1, 1), 1);
-    EXPECT_TRUE(s().game_over);
-    EXPECT_EQ(s().winner, P1);
+    EXPECT_EQ(s().player(P1).score, s().mode.victory_score);
+    EXPECT_FALSE(s().game_over);
 }
 
 // ─── CR 185.1 — tokens are an intrinsic category ───────────────────────────

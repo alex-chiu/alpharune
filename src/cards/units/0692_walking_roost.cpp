@@ -3,6 +3,7 @@
 #include "core/game_state.h"
 #include "core/events.h"
 #include "engine/effect_executor.h"
+#include "cards/card_helpers.h"
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -21,10 +22,25 @@ public:
     void onTrigger(CardContext& ctx, const std::vector<GameObjectId>& /*targets*/) override {
         PlayerId opp = opponent(ctx.controller);
         KeywordSet kw; kw.set(Keyword::Deflect);
+        // "They play" the token: its controller chooses where, since no place
+        // is printed (CR 355.2.a). Asked as the token is played.
+        // At resolution: an effect play's location is chosen as it plays (CR 420.3.b.2).
+        const auto dests = tokenPlayDests(ctx.state, opp);
+        if (dests.empty()) return;
+        int dest = dests.front();
+        if (dests.size() > 1) {
+            std::vector<std::string> labels;
+            for (int d : dests) labels.push_back(destLabel(d));
+            const auto picked = pickValueAs(ctx, opp, "Walking Roost: where the Bird is played",
+                                            labels, PromptKind::Location);
+            if (!picked.has_value()) return;
+            if (*picked < 0 || static_cast<size_t>(*picked) >= dests.size()) return;
+            dest = dests[static_cast<size_t>(*picked)];
+        }
         ctx.executor.createToken(opp, CardType::Unit, "Bird",
                                   /*might=*/1, /*tags=*/{"Bird"}, kw,
-                                  LocationId{BaseLocation{opp}},
-                                  /*enter_ready=*/false);
+                                  destLocation(opp, dest),
+                                  /*enter_ready=*/false, tokenPlayLocations(ctx.state, opp));
         RIFT_TRACE(ctx.events, "WALKING ROOST: opponent plays a 1 [M] Bird token with [Deflect]");
     }
 private:

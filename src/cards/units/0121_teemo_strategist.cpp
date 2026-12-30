@@ -69,10 +69,6 @@ public:
         if (hidden_count > 0 && picked != kInvalidId &&
             ctx.state.getObject(picked).location.has_value()) {
             ctx.executor.dealDamage(picked, hidden_count, ctx.source);
-            if (ctx.state.getObject(picked).location.has_value() &&
-                ctx.state.getObject(picked).hasLethalDamage()) {
-                ctx.executor.killObject(picked);
-            }
         }
 
         // Recycle the revealed cards (to bottom of deck).

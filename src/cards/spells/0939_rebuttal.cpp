@@ -64,8 +64,11 @@ public:
                 break;
             }
             RIFT_TRACE(ctx.events, "REBUTTAL: paid [A] - gained control of " + name);
-            // "You may make new choices for it" (CR 750-755).
-            ctx.executor.makeNewChoices(*spell);
+            // "You may make new choices for it." confirmOptional already
+            // answered the pay choice, so this second may is asked now.
+            // At resolution: a spell's may (CR 355.12).
+            if (ctx.executor.confirmNow(ctx.controller, "Rebuttal: make new choices for the spell?"))
+                ctx.executor.makeNewChoices(*spell);
             return;
         }
         // "Otherwise, counter it."

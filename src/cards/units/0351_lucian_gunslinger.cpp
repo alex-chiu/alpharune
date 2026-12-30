@@ -50,10 +50,6 @@ public:
         if (finalizingChoices(ctx)) return;   // choices end here (CR 383.3)
         if (tgt == kInvalidId) return;  // suspend or no targets
         ctx.executor.dealDamage(tgt, assault, ctx.source);
-        if (ctx.state.objectExists(tgt) &&
-            ctx.state.getObject(tgt).hasLethalDamage()) {
-            ctx.executor.killObject(tgt);
-        }
         RIFT_TRACE(ctx.events, "LUCIAN GUNSLINGER: dealt " + std::to_string(assault) +
                              " (= Assault) to an enemy unit here");
     }

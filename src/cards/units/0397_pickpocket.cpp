@@ -44,7 +44,8 @@ public:
         if (finalizingChoices(ctx)) return;   // choices end here (CR 383.3)
         if (gear == kInvalidId || !ctx.state.objectExists(gear)) return;
         ctx.executor.killObject(gear);
-        // "If you do, play a Gold gear token exhausted."
+        // "If you do": a death that was replaced is not a kill.
+        if (ctx.state.objectExists(gear) && ctx.state.getObject(gear).location.has_value()) return;
         createGoldExhausted(ctx);
         RIFT_TRACE(ctx.events, "PICKPOCKET: killed a <=[1] gear -> Gold gear token (exhausted)");
     }

@@ -21,6 +21,9 @@ public:
         // Gold gear token exhausted. If it was a friendly unit, play two."
         bool was_enemy = ctx.state.getObject(targets[0]).controller != ctx.controller;
         ctx.executor.killObject(targets[0]);
+        // The kill is an effect. A replaced death is not a kill, so no token.
+        if (ctx.state.objectExists(targets[0]) && ctx.state.getObject(targets[0]).location.has_value())
+            return;
         createGoldExhausted(ctx);
         if (!was_enemy) createGoldExhausted(ctx);
         RIFT_TRACE(ctx.events, std::string("BLOOD MONEY: killed ") +

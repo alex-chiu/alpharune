@@ -148,9 +148,6 @@ public:
         for (auto t : hit) {
             if (ctx.state.objectExists(t)) ctx.executor.dealDamage(t, 1, ctx.source);
         }
-        {   // the batch is for these kills only
-            ctx.executor.killLethallyDamagedTogether(hit);   // they die at the same time
-        }
         dealt();
         RIFT_TRACE(ctx.events, "BELLOWS BREATH: dealt 1 to " +
                              std::to_string(hit.size()) + " units at same location");

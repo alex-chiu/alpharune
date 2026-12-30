@@ -35,7 +35,14 @@ public:
         if (!my_bf || unit.battlefieldId() != my_bf) return false;
         for (const auto& bf : state.battlefields)
             if (bf.id == *my_bf && !bf.combat_in_progress) return false;
-        return payableAnyPower(state, unit.controller) >= 3;
+        return true;
+    }
+    bool replacementPaymentAvailable(EffectExecutor& exec, const GameState& state,
+                                     GameObjectId /*self*/, PlayerId /*controller*/,
+                                     GameObjectId dying_unit) const override {
+        if (!state.objectExists(dying_unit)) return false;
+        // Pool, runes, and [Add] abilities (CR 430.3).
+        return exec.canPayAnyPower(state.getObject(dying_unit).controller, 3);
     }
     bool applyReplacement(CardContext& ctx, GameObjectId dying_unit) override {
         // "here ... during combat", and "its controller may pay [A][A][A]" is
@@ -43,6 +50,7 @@ public:
         if (!replacementApplies(ctx.state, ctx.source, ctx.controller, dying_unit)) return false;
         auto& unit = ctx.state.getObject(dying_unit);
         const PlayerId payer = unit.controller;
+        if (!ctx.executor.canPayAnyPower(payer, 3)) return false;
         if (!ctx.executor.confirmNow(payer, "Altar of Blood: pay [A][A][A] to heal, exhaust "
                                             "and recall " + unit.name + "?"))
             return false;

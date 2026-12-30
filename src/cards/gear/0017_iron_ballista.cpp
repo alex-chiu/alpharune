@@ -50,9 +50,6 @@ public:
                                  enumerateLegalTargets(ctx.state, ctx.controller, 0));
         if (picked == kInvalidId || !ctx.state.objectExists(picked)) return;
         ctx.executor.dealDamage(picked, 2, ctx.source);
-        if (ctx.state.objectExists(picked) &&
-            ctx.state.getObject(picked).hasLethalDamage())
-            ctx.executor.killObject(picked);
         RIFT_TRACE(ctx.events, "IRON BALLISTA: deal 2 to a unit at a battlefield");
     }
 private:

@@ -179,8 +179,9 @@ TEST_F(AuditFix1Test, Flurry_KillsLethallyDamagedUnit) {
     auto spell = pushSpellOnChain(P1, kFlurry);
     invokeOnResolve(spell, kFlurry, P1, {}, exec);
 
-    // 1-might unit took lethal damage and was killed (removed from board).
-    EXPECT_FALSE(state.getObject(frail).location.has_value());
+    // 1-might unit took lethal damage. The kill is a cleanup (CR 142.4.a).
+    EXPECT_EQ(state.getObject(frail).damage_marked, 1);
+    EXPECT_TRUE(state.getObject(frail).location.has_value());
     EXPECT_TRUE(state.getObject(tough).location.has_value());
     EXPECT_EQ(state.getObject(tough).damage_marked, 1);
 }

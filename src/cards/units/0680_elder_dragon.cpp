@@ -93,9 +93,6 @@ public:
         // lethal for and — "any amount of your damage is enough to kill" —
         // every other one it marked (EffectExecutor::damageKills, the test
         // the cleanup uses too).
-        {   // the batch is for these kills only
-            ctx.executor.killLethallyDamagedTogether(hit);   // they die at the same time
-        }
     }
 private:
     const CardDef def_ = [] {

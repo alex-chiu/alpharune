@@ -165,6 +165,7 @@ struct PlayerState {
     bool unit_died_in_beginning_this_turn = false;
     // Turn-scoped effects of a resolved spell (reset in resetTurnTracking):
     bool units_enter_ready_this_turn = false;   // "Units you play this turn enter ready" (Confront, Bushwhack)
+    bool next_unit_enters_ready = false;        // "The next unit you play this turn enters ready" (Sun Disc)
     bool unit_died_this_turn = false;           // a unit this player controlled died this turn (Spoils of War)
     // How many units this player controlled died this turn, and how many of
     // those during their own Beginning Phase: "the first time a friendly unit
@@ -421,6 +422,7 @@ struct PlayerState {
         draws_before_last_draw = 0;
         unit_died_in_beginning_this_turn = false;
         units_enter_ready_this_turn = false;
+        next_unit_enters_ready = false;
         unit_died_this_turn = false;
         unit_deaths_this_turn = 0;
         unit_deaths_in_beginning_this_turn = 0;

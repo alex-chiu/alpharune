@@ -27,6 +27,16 @@ void CardDB::buildFromClasses(const CardRegistry& registry) {
         // registerCard guarantees this; the table below is keyed by def.id.
         assert(def.id == id && "registry key differs from the card's def().id");
         name_index_[toLower(def.name)].push_back(def.id);
+        // Official unit titles the gallery prints in full ("Master Yi, Honed")
+        // while the stored name is the subtitle form. Index the full form too,
+        // without displacing a real card of that name.
+        if (def.card_type == CardType::Unit) {
+            for (const auto& tag : def.tags) {
+                std::string alias = toLower(tag + ", " + def.name);
+                if (name_index_.find(alias) == name_index_.end())
+                    name_index_[alias].push_back(def.id);
+            }
+        }
         // Legends: index the "<ChampionTag>, <PrintedName>" alias too (e.g.,
         // legend "Gloomist" with tag "Vex" -> "Vex, Gloomist"). Decks and humans
         // refer to legends by this full form even though the printed name is just

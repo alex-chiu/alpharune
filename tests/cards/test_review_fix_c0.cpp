@@ -784,19 +784,17 @@ TEST_F(C0Test, SunDisc_ReadiesThePlayedUnitAndIsUsedUpByIt) {
     state.player(P1).cards_played_this_turn = 1;
     auto bystander = addUnit(P1, kRecruit, 0);
     o(bystander).is_exhausted = true;
-    auto played = addUnit(P1, kRecruit, 0);             // the unit just played: exhausted
-    o(played).is_exhausted = true;
     activate(disc);
-    EnginePathAgent agent;
-    fireTriggerThroughEngine(disc, TriggerType::WhenYouPlayAUnit, &agent, played);
-    EXPECT_TRUE(agent.prompts.empty()) << "nothing to choose: \"the next unit you play\"";
-    EXPECT_FALSE(o(played).is_exhausted) << "the played unit is readied";
+    auto played = addToHand(P1, kRecruit);
+    playThroughEngine(played);
+    ASSERT_TRUE(o(played).location.has_value());
+    EXPECT_FALSE(o(played).is_exhausted) << "the next unit enters ready";
     EXPECT_TRUE(o(bystander).is_exhausted) << "not some other exhausted unit";
 
-    // The arm is gone: the following unit is not readied (batch-08).
-    auto later = addUnit(P1, kRecruit, 0);
-    o(later).is_exhausted = true;
-    fireTriggerThroughEngine(disc, TriggerType::WhenYouPlayAUnit, nullptr, later);
+    // The flag is used up: the following unit enters exhausted.
+    auto later = addToHand(P1, kRecruit);
+    playThroughEngine(later);
+    ASSERT_TRUE(o(later).location.has_value());
     EXPECT_TRUE(o(later).is_exhausted);
 }
 

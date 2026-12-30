@@ -961,7 +961,7 @@ TEST_F(VendettaE, Vendetta_HextechFormula_EmpowersAnotherGear) {
     auto other = addGear(P1, kToolsOfEmpire);
     auto unit = addUnit(P1, kInvalidId, 2);
 
-    auto legal = card->enumerateLegalTargets(state, P1);
+    auto legal = card->enumerateLegalTargets(state, P1, 0, formula);
     EXPECT_NE(std::find(legal.begin(), legal.end(), other), legal.end());
     EXPECT_EQ(std::find(legal.begin(), legal.end(), formula), legal.end()) << "ANOTHER gear";
     EXPECT_EQ(std::find(legal.begin(), legal.end(), unit), legal.end()) << "gear only";

@@ -38,12 +38,6 @@ public:
         int their_might = ctx.state.getObject(enemy).current_might;
         ctx.executor.dealDamage(enemy, my_might, ctx.source);
         ctx.executor.dealDamage(ctx.source, their_might, enemy);
-        if (ctx.state.getObject(enemy).location.has_value() &&
-            ctx.state.getObject(enemy).hasLethalDamage())
-            ctx.executor.killObject(enemy);
-        if (ctx.state.getObject(ctx.source).location.has_value() &&
-            ctx.state.getObject(ctx.source).hasLethalDamage())
-            ctx.executor.killObject(ctx.source);
     }
 private:
     const CardDef def_ = [] {

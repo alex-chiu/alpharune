@@ -19,7 +19,7 @@ public:
     TriggerType triggerType() const override { return TriggerType::WhenYouPlayAUnit; }
     static bool showdownInProgress(const GameState& state) {
         for (const auto& bf : state.battlefields)
-            if (bf.showdown_in_progress) return true;
+            if (battlefieldInShowdown(bf)) return true;
         return false;
     }
     // "during a showdown" is part of the trigger condition (CR 383.2.a.1):

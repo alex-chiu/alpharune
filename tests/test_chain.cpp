@@ -441,7 +441,10 @@ TEST_F(ChainTestFixture, DisintegrateKillsItsTargetAndDrawsNothingWithoutAnEngin
     // (CR 387-389): a chain item the engine queues, so with this bare executor
     // nothing is drawn here — SweepTriggersTest.Reflexive_Disintegrate* plays
     // the card through the engine and checks the draw.
-    EXPECT_EQ(state.getObject(target).zone, ZoneType::Trash);
+    // Lethal damage is marked. The kill is a cleanup (CR 142.4.a, 323.4),
+    // which this bare executor does not run.
+    EXPECT_EQ(state.getObject(target).damage_marked, 3);
+    EXPECT_TRUE(state.getObject(target).location.has_value());
     EXPECT_EQ(cards_drawn, 0);
 }
 
@@ -780,7 +783,9 @@ TEST_F(ChainTestFixture, FlurryOfBladesKillsLowMightUnits) {
 
     EXPECT_EQ(state.getObject(alive).damage_marked, 1);
     EXPECT_EQ(state.getObject(alive).zone, ZoneType::BattlefieldZone);
-    EXPECT_EQ(state.getObject(dead).zone, ZoneType::Trash);
+    // Lethal damage kills in a cleanup (CR 142.4.a), not as the spell resolves.
+    EXPECT_EQ(state.getObject(dead).damage_marked, 1);
+    EXPECT_TRUE(state.getObject(dead).location.has_value());
 }
 
 TEST_F(ChainTestFixture, AoESpellDoesNotRequireTargetSelection) {

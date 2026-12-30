@@ -26,32 +26,37 @@ public:
             if (ctx.state.objectExists(*it)) out.push_back(*it);
         return out;
     }
-    std::vector<GameObjectId> gearAmong(CardContext& ctx) const {
+    std::vector<GameObjectId> gearAmong(CardContext& ctx, const std::vector<GameObjectId>& looked) const {
         std::vector<GameObjectId> out;
-        for (auto id : topFour(ctx))
-            if (ctx.state.getObject(id).isGear()) out.push_back(id);
+        for (auto id : looked)
+            if (ctx.state.objectExists(id) && ctx.state.getObject(id).isGear()) out.push_back(id);
         return out;
     }
     // "look at the top 4 cards of your Main Deck. You may reveal a gear from
     // among them and draw it. Then recycle the rest." (As Fate Weaver 626.)
     void onTrigger(CardContext& ctx, const std::vector<GameObjectId>&) override {
         // The look is private; it tells the controller what is there to take.
-        const auto looked = topFour(ctx);
+        auto looked = topFour(ctx);
         for (auto id : looked) knowledge::shown(ctx.state, id, knowledge::only(ctx.controller));
+        // "As you look" replacements (Nocturne) run now; a card they take is
+        // not one of the four.
+        looked.erase(std::remove_if(looked.begin(), looked.end(), [&](GameObjectId id) {
+            return !ctx.executor.seenOnTopOfDeck(ctx.controller, id);
+        }), looked.end());
         // At resolution: not the first part of the effect (CR 383.3.a.3; batch M1).
         int conf = confirmOptional(ctx, "Ornn, Blacksmith: reveal a gear from the top 4 and draw it?",
-                                   [&]() { return !gearAmong(ctx).empty(); });
+                                   [&]() { return !gearAmong(ctx, looked).empty(); });
         if (conf == -1) return;  // waiting for agent
         GameObjectId drafted = kInvalidId;
         if (conf == 1) {
             // At resolution: a card in a hidden zone is not a target (CR 355.10.a; batch M1).
-            drafted = pickUnseenCard(ctx, "Ornn, Blacksmith: choose a gear to draw", gearAmong(ctx));
+            drafted = pickUnseenCard(ctx, "Ornn, Blacksmith: choose a gear to draw", gearAmong(ctx, looked));
             if (drafted == kInvalidId && ctx.state.chain.resuming.has_value() &&
                 ctx.state.chain.resuming->resume_point == 7)
                 return;  // suspended for the choice
         }
         // Snapshot the top 4 before drawing (drawing shifts the deck).
-        const std::vector<GameObjectId> original_top = topFour(ctx);
+        const std::vector<GameObjectId> original_top = looked;
         if (drafted != kInvalidId) {
             auto& drafted_obj = ctx.state.getObject(drafted);
             // No EffectExecutor::lookBeforeReveal (Void Hatchling 341) here: the

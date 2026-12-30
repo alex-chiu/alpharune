@@ -41,7 +41,8 @@ public:
         CardContext& ctx,
         const std::function<bool(const PlayCostAdjust&)>& affordable) override {
         PlayCostAdjust adj;
-        while (adj.power_reduction < def_.power_cost) {
+        // "any number": killing past the printed Power cost is allowed.
+        while (true) {
             const auto units = friendlyUnits(ctx.state, ctx.controller);
             if (units.empty()) break;
             if (affordable(adj) &&

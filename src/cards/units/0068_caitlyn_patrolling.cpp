@@ -69,9 +69,6 @@ public:
         if (!ctx.state.getObject(ctx.source).location.has_value()) return;
         int dmg = ctx.state.getObject(ctx.source).current_might;
         ctx.executor.dealDamage(picked, dmg, ctx.source);
-        if (ctx.state.getObject(picked).location.has_value() &&
-            ctx.state.getObject(picked).hasLethalDamage())
-            ctx.executor.killObject(picked);
         RIFT_TRACE(ctx.events, "CAITLYN: deal " + std::to_string(dmg) +
                             " (=Might) to a unit at a battlefield");
     }

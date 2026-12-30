@@ -41,22 +41,19 @@ public:
                     const std::vector<GameObjectId>& targets) override {
         GameObjectId picked = kInvalidId;
         if (!targets.empty()) picked = targets[0];
-        else picked = pickTarget(ctx, "Sky Crusier: deal 4 to a unit at a battlefield",
+        else picked = pickTarget(ctx, "Sky Cruiser: deal 4 to a unit at a battlefield",
                                  enumerateLegalTargets(ctx.state, ctx.controller, 0));
         if (picked == kInvalidId || !ctx.state.objectExists(picked)) return;
         if (!ctx.state.getObject(picked).isAtBattlefield()) return;  // fizzle
         ctx.executor.dealDamage(picked, 4, ctx.source);
-        if (ctx.state.objectExists(picked) &&
-            ctx.state.getObject(picked).hasLethalDamage())
-            ctx.executor.killObject(picked);
-        RIFT_TRACE(ctx.events, "SKY CRUSIER: deal 4 to a unit at a battlefield");
+        RIFT_TRACE(ctx.events, "SKY CRUISER: deal 4 to a unit at a battlefield");
     }
 private:
     const CardDef def_ = [] {
         CardDef d;
         d.id = 847;
         d.def_id = R"RB(ven-060-166)RB";
-        d.name = R"RB(Sky Crusier)RB";
+        d.name = R"RB(Sky Cruiser)RB";
         d.set_code = R"RB(VEN)RB";
         d.set_name = R"RB(Vendetta)RB";
         d.public_code = R"RB(VEN-060/166)RB";

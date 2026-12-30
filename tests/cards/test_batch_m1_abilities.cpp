@@ -221,19 +221,15 @@ TEST_F(BatchM1Abilities, DrMundo_ACardThatLeftTheTrashIsAMistargetAndTheOthersAr
 }
 
 TEST_F(BatchM1Abilities, DrMundo_Pin_WithFewerThanThreeCardsTheAbilityIsRemoved) {
-    // Judge question 15. "Recycle 3 from your trash" names three targets; with
-    // two cards there the ability has no legal choice for its third and is
-    // removed as it would be finalized (CR 403.4, read strictly as for judge
-    // question 6): nothing is recycled.
+    // CR 417.6 names this card: recycle as many as you can.
     auto mundo = addUnit(P1, kDrMundoExpert, 0, 0);
     auto a = addToTrash(P1, kDredgeUp);
     auto b = addToTrash(P1, kDredgeUp);
     Them them;
-    Me me(EnginePathAgent::script({kRest}));
+    Me me(EnginePathAgent::script({raw(a), raw(b)}));
     fire(mundo, TriggerType::AtStartOfBeginning, me, them);
-    EXPECT_TRUE(inTrash(P1, a));
-    EXPECT_TRUE(inTrash(P1, b));
-    EXPECT_EQ(them.priority, 0) << "removed before it is finalized: no priority";
+    EXPECT_TRUE(inDeck(P1, a));
+    EXPECT_TRUE(inDeck(P1, b));
 }
 
 // ─── 423 Fae Dragon: "buff up to four friendly units" (CR 355.13, 427.1.c) ──

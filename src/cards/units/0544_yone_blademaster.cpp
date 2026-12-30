@@ -61,8 +61,6 @@ public:
         const int my_might = self.current_might;
         if (my_might <= 0) return;
         ctx.executor.dealDamage(t, my_might, ctx.source);
-        if (ctx.state.objectExists(t) && ctx.state.getObject(t).hasLethalDamage())
-            ctx.executor.killObject(t);
         RIFT_TRACE(ctx.events, "YONE: conquered an uncontrolled battlefield -> deal " +
                             std::to_string(my_might) + " to an enemy unit in a base");
     }

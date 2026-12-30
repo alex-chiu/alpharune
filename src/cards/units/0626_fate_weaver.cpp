@@ -30,9 +30,10 @@ public:
         }
         return out;
     }
-    std::vector<GameObjectId> eligibleSpells(CardContext& ctx) const {
+    std::vector<GameObjectId> eligibleSpells(CardContext& ctx, const std::vector<GameObjectId>& looked) const {
         std::vector<GameObjectId> out;
-        for (auto id : topFour(ctx)) {
+        for (auto id : looked) {
+            if (!ctx.state.objectExists(id)) continue;
             const auto& obj = ctx.state.getObject(id);
             if (!obj.isSpell()) continue;
             if (ctx.executor.cardDB().get(obj.card_def_id).energy_cost >= 4) out.push_back(id);
@@ -43,20 +44,24 @@ public:
     void onTrigger(CardContext& ctx, const std::vector<GameObjectId>& /*targets*/) override {
         // "Look at the top 4 cards": a private look, which is what the offer
         // below is made from.
-        for (auto id : topFour(ctx)) knowledge::shown(ctx.state, id, knowledge::only(ctx.controller));
+        auto looked = topFour(ctx);
+        for (auto id : looked) knowledge::shown(ctx.state, id, knowledge::only(ctx.controller));
+        looked.erase(std::remove_if(looked.begin(), looked.end(), [&](GameObjectId id) {
+            return !ctx.executor.seenOnTopOfDeck(ctx.controller, id);
+        }), looked.end());
         // At resolution: not the first part of the effect (CR 383.3.a.3; batch M1).
         int conf = confirmOptional(ctx, "Fate Weaver: reveal a spell ([4]+) from the top 4 and draw it?",
-                                   [&]() { return !eligibleSpells(ctx).empty(); });
+                                   [&]() { return !eligibleSpells(ctx, looked).empty(); });
         if (conf == -1) return;  // waiting for agent
 
         // Snapshot the original top-4 BEFORE we draw (drawing shifts the deck).
-        std::vector<GameObjectId> original_top = topFour(ctx);
+        std::vector<GameObjectId> original_top = looked;
 
         GameObjectId drawn = kInvalidId;
         if (conf == 1) {
             // At resolution: a card in a hidden zone is not a target (CR 355.10.a; batch M1).
             drawn = pickUnseenCard(ctx, "Fate Weaver: choose a spell ([4]+) to draw",
-                               eligibleSpells(ctx));
+                               eligibleSpells(ctx, looked));
             if (drawn == kInvalidId && ctx.state.chain.resuming.has_value() &&
                 ctx.state.chain.resuming->resume_point == 7) {
                 return;  // suspended for the choice

@@ -24,10 +24,9 @@ MainDeck:
 1 Pyke, Dockside Butcher
 
 Battlefields:
-1 Emperor's Dais
+1 Altar to Unity
 1 Seat of Power
-1 Star Spring
-
+1 Back-Alley Bar
 Runes:
 8 Body Rune
 4 Fury Rune

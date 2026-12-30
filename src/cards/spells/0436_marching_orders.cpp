@@ -71,9 +71,6 @@ public:
         ctx.executor.dealDamage(b, might_a, a);
         ctx.executor.dealDamage(a, might_b, b);
         // Collect-then-kill (AoE invariant).
-        {   // the batch is for these kills only
-            ctx.executor.killLethallyDamagedTogether(std::vector<GameObjectId>{a, b});   // they die at the same time
-        }
         RIFT_TRACE(ctx.events, "MARCHING ORDERS: mutual Might damage between friendly + enemy");
     }
 private:

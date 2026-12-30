@@ -34,11 +34,19 @@ public:
         auto& self = ctx.state.getObject(ctx.source);
         // "my keywords", "my Might": nothing to give once I've left the board.
         if (!self.location.has_value()) return;
-        // Grant my current keywords (this turn).
+        // "my keywords": printed, aura, and equipment, with their values.
         for (uint32_t k = 0; k < static_cast<uint32_t>(Keyword::Count); ++k) {
             auto kw = static_cast<Keyword>(k);
-            if (self.keywords.has(kw))
-                ctx.executor.giveTemporaryKeyword(tgt, kw, 0);
+            if (!self.hasKeyword(kw)) continue;
+            // assault_value / shield_value already include "this turn" grants.
+            // Aura instances are separate and add on top.
+            int value = 0;
+            if (kw == Keyword::Assault) value = self.assault_value;
+            else if (kw == Keyword::Shield) value = self.shield_value;
+            else if (kw == Keyword::Deflect) value = self.deflect_value + self.temp_deflect_value;
+            for (const auto& ae : self.aura_effects)
+                if (ae.keyword == kw) value += ae.keyword_value;
+            ctx.executor.giveTemporaryKeyword(tgt, kw, value);
         }
         // +[M] equal to my Might this turn.
         ctx.executor.giveTemporaryMight(tgt, self.current_might);

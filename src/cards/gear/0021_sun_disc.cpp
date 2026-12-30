@@ -15,8 +15,8 @@ class SunDisc : public GearCard {
 public:
     const CardDef& def() const override { return def_; }
     // "[E]: [Legion] — The next unit you play this turn enters ready."
-    // The activated ability ARMS a one-shot; the WhenYouPlayAUnit trigger
-    // readies the unit that was played (its subject) and disarms.
+    // The activation sets the play-time flag the engine consumes as that
+    // unit is played, so the unit enters ready (CR 143.4, 359.2.c).
     bool hasActivatedAbility() const override { return true; }
     ActivationCost getActivationCost() const override { return {.exhaust = true}; }
     // Remembered so [Legion] can tell whether Sun Disc itself is one of the
@@ -41,38 +41,8 @@ public:
             RIFT_TRACE(ctx.events, "SUN DISC: [Legion] not met — no effect");
             return;
         }
-        self.card_counters["__sundisc_arm_turn"] = ctx.state.turn.turn_number;
-        RIFT_TRACE(ctx.events, "SUN DISC: armed next-unit-enters-ready for this turn");
-    }
-
-    TriggerType triggerType() const override { return TriggerType::WhenYouPlayAUnit; }
-    // "The next unit you play this turn": only while an activation this turn
-    // has armed it (as Nami, Headstrong 614). Unarmed, playing a unit puts
-    // nothing on the chain.
-    bool triggerCondition(const GameState& state, GameObjectId source, PlayerId /*controller*/,
-                          TriggerType /*trigger*/, GameObjectId /*subject*/) const override {
-        if (!state.objectExists(source)) return false;
-        const auto& counters = state.getObject(source).card_counters;
-        auto it = counters.find("__sundisc_arm_turn");
-        return it != counters.end() && it->second == state.turn.turn_number;
-    }
-    void onTrigger(CardContext& ctx, const std::vector<GameObjectId>& /*targets*/) override {
-        if (!ctx.state.objectExists(ctx.source)) return;
-        auto& self = ctx.state.getObject(ctx.source);
-        auto it = self.card_counters.find("__sundisc_arm_turn");
-        if (it == self.card_counters.end()) return;
-        if (it->second != ctx.state.turn.turn_number) return;  // stale arm
-        // "The next unit you play": this unit uses the effect up, whether or
-        // not it needed readying (it may have entered ready by itself).
-        self.card_counters.erase(it);
-        const GameObjectId played = ctx.state.chain.resuming
-            ? ctx.state.chain.resuming->triggering_subject : kInvalidId;
-        if (played == kInvalidId || !ctx.state.objectExists(played)) return;
-        const auto& unit = ctx.state.getObject(played);
-        if (!unit.isUnit() || !unit.location.has_value() || unit.controller != ctx.controller)
-            return;
-        ctx.executor.readyObject(played);
-        RIFT_TRACE(ctx.events, "SUN DISC: next unit entered ready");
+        ctx.state.player(ctx.controller).next_unit_enters_ready = true;
+        RIFT_TRACE(ctx.events, "SUN DISC: the next unit played this turn enters ready");
     }
 private:
     const CardDef def_ = [] {

@@ -58,9 +58,6 @@ public:
         if (picked == kInvalidId) return;
         if (!ctx.state.objectExists(picked)) return;
         ctx.executor.dealDamage(picked, 2, ctx.source);
-        if (ctx.state.objectExists(picked) &&
-            ctx.state.getObject(picked).hasLethalDamage())
-            ctx.executor.killObject(picked);
         RIFT_TRACE(ctx.events, "MISCHIEVOUS MARAI: dealt 2 to an enemy unit here");
     }
 private:

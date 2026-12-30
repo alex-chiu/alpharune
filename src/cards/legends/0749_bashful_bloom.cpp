@@ -30,9 +30,13 @@ public:
     }
     void onActivate(CardContext& ctx, const std::vector<GameObjectId>& /*targets*/) override {
         KeywordSet kw; kw.set(Keyword::Temporary);
-        auto loc = BaseLocation{ctx.controller};
+        // No location is printed: base or a battlefield its controller controls (CR 355.2.a).
+        // At resolution: an effect play's location is chosen as it plays (CR 420.3.b.2).
+        const int dest = pickTokenDest(*this, ctx, "Bashful Bloom: play the Sprite to");
+        if (dest < 0) return;
         ctx.executor.createToken(ctx.controller, CardType::Unit, "Sprite", 3,
-                                  {"Fae"}, kw, loc, /*enter_ready=*/true);
+                                  {"Fae"}, kw, destLocation(ctx.controller, dest),
+                                  /*enter_ready=*/true, tokenPlayLocations(ctx));
         RIFT_TRACE(ctx.events, "BASHFUL BLOOM: plays ready 3M Sprite (Temporary)");
     }
 private:

@@ -43,8 +43,6 @@ public:
         if (!ctx.state.getObject(ctx.source).location.has_value()) return;
         int dmg = ctx.state.getObject(ctx.source).current_might;
         ctx.executor.dealDamage(tgt, dmg, ctx.source);
-        if (ctx.state.objectExists(tgt) && ctx.state.getObject(tgt).hasLethalDamage())
-            ctx.executor.killObject(tgt);
         RIFT_TRACE(ctx.events, "EZREAL DASHING: dealt " + std::to_string(dmg) +
                             " (=Might) to an enemy here");
     }

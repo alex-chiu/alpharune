@@ -46,8 +46,6 @@ public:
         }
         if (picked == kInvalidId || !ctx.state.objectExists(picked)) return;
         ctx.executor.dealDamage(picked, paid ? 5 : 3, ctx.source);
-        if (ctx.state.objectExists(picked) && ctx.state.getObject(picked).hasLethalDamage())
-            ctx.executor.killObject(picked);
     }
 private:
     const CardDef def_ = [] {

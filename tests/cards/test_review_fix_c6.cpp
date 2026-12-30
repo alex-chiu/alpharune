@@ -1026,7 +1026,8 @@ TEST_F(C6Test, CrescentGuardian_TheCostIsOfferedOnlyAfterASpell) {
     playThroughEngine(second, &yes2);
     EXPECT_FALSE(o(second).is_exhausted);
     EXPECT_EQ(ps(P1).rune_pool.power[static_cast<int>(Domain::Chaos)], 0);
-    EXPECT_EQ(o(second).card_counters.count("__crescent_paid"), 0u);
+    // The paid flag stays until the next play begins (forgetPlayPayments).
+    EXPECT_EQ(o(second).card_counters.count("__crescent_paid"), 1u);
 }
 
 // ── 706 Maduli the Gatekeeper ───────────────────────────────────────────────

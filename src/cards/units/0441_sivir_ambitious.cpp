@@ -48,7 +48,6 @@ public:
         const int amount = ctx.state.player(me).excess_combat_damage;
         if (amount <= 0) return;
         ctx.executor.dealDamage(tgt, amount, ctx.source);
-        if (ctx.state.getObject(tgt).hasLethalDamage()) ctx.executor.killObject(tgt);
         RIFT_TRACE(ctx.events, "SIVIR AMBITIOUS: conquer after an attack -> " +
                             std::to_string(amount) + " to an enemy unit");
     }

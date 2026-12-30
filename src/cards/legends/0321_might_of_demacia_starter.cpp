@@ -19,8 +19,7 @@ public:
     // "When you conquer, if you have 4+ units at that battlefield, draw 2."
     // "That battlefield" is the one just conquered: the trigger's subject is
     // its card object (TriggerManager::onScore). The "if" is an intervening
-    // condition — checked when the conquer happens and again as the ability
-    // resolves.
+    // condition, judged when the conquer happens (CR 383.2.a.1).
     TriggerType triggerType() const override { return TriggerType::WhenIConquer; }
     bool triggerCondition(const GameState& state, GameObjectId /*source*/, PlayerId controller,
                           TriggerType, GameObjectId subject) const override {
@@ -28,9 +27,6 @@ public:
     }
     void onTrigger(CardContext& ctx,
                    const std::vector<GameObjectId>& /*targets*/) override {
-        const GameObjectId bf_card = ctx.state.chain.resuming.has_value()
-            ? ctx.state.chain.resuming->triggering_subject : kInvalidId;
-        if (unitsAtConquered(ctx.state, ctx.controller, bf_card) < 4) return;
         ctx.executor.drawCards(ctx.controller, 2);
         RIFT_TRACE(ctx.events, "MIGHT OF DEMACIA: conquer with 4+ units here -> draw 2");
     }

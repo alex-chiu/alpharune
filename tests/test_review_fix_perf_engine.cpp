@@ -2277,12 +2277,11 @@ TEST_F(PerfEngineDeathBatch, ALethalOnlyBatchLeavesTheUnitsThatDoNotDieAlone) {
 }
 
 TEST_F(PerfEngineDeathBatch, EveryCardBatchSaysWhoDies) {
-    // Source scan. A card that kills "what the damage killed" calls
-    // EffectExecutor::killLethallyDamagedTogether (21 sites) and has no loop
-    // or lethal test of its own; a DeathBatch in card code is followed by a
-    // loop that kills every listed unit (10 sites in 9 files: Safety Inspector
-    // and Acceptable Losses joined in batch 6, R3 / R4; Thermo Beam in batch
-    // 8, S1).
+    // Source scan. Lethal damage kills in a cleanup (CR 142.4.a), so card
+    // code deals the damage and does not call killLethallyDamagedTogether.
+    // A DeathBatch in card code is followed by a loop that kills every listed
+    // unit (10 sites in 9 files: Safety Inspector and Acceptable Losses joined
+    // in batch 6, R3 / R4; Thermo Beam in batch 8, S1).
     namespace fs = std::filesystem;
     const char* root = std::getenv("RIFTBOUND_ROOT");
     ASSERT_NE(root, nullptr);
@@ -2305,7 +2304,7 @@ TEST_F(PerfEngineDeathBatch, EveryCardBatchSaysWhoDies) {
                     << " — a lethal test of its own after a DeathBatch";
         }
     }
-    EXPECT_EQ(helper, 22);   // + Falling Star (D20: both instructions, then the kills)
+    EXPECT_EQ(helper, 0);   // cards no longer kill lethally damaged units during resolution
     EXPECT_EQ(everyone, 10);
 }
 

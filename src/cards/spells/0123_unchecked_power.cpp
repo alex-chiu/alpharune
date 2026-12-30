@@ -17,12 +17,14 @@ public:
     const CardDef& def() const override { return def_; }
     void onResolve(CardContext& ctx, const std::vector<GameObjectId>&) override {
         // 1. Exhaust all friendly units.
+        std::vector<GameObjectId> friendly;
         for (auto& [id, obj] : ctx.state.objects.onBoard()) {
             if (obj.isUnit() && obj.controller == ctx.controller &&
                 obj.location.has_value()) {
-                obj.is_exhausted = true;
+                friendly.push_back(id);
             }
         }
+        for (auto id : friendly) ctx.executor.exhaustObject(id);
         // 2. Deal 12 to every unit currently at any battlefield. Snapshot
         //    first so dealDamage / kill chain doesn't invalidate iterator.
         std::vector<GameObjectId> victims;

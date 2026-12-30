@@ -308,7 +308,8 @@ protected:
     /// points" holds; at 7 points the point is gained and the game ends at
     /// once (CR 194.1.c, 194.2; EffectExecutor::scorePoints).
     void checkScoring(PlayerId who, const std::function<void()>& fire_blocked,
-                      const std::function<void()>& fire_open) {
+                      const std::function<void()>& fire_open,
+                      bool cleanup_declares_win = false) {
         auto& ps = state.player(who);
         ps.cannot_gain_points = true;
         fire_blocked();
@@ -319,8 +320,9 @@ protected:
         setScore(who, 7);
         fire_open();
         EXPECT_EQ(ps.score, 8);
-        EXPECT_TRUE(state.game_over) << "reaching the Victory Score by an effect ends the game";
-        EXPECT_EQ(state.winner, who);
+        // The point is gained now. The win is a cleanup check (CR 323.1).
+        // A direct call does not run that cleanup; the engine path does.
+        EXPECT_EQ(state.game_over, cleanup_declares_win);
     }
     void checkScoring(PlayerId who, const std::function<void()>& fire) {
         checkScoring(who, fire, fire);
@@ -372,7 +374,8 @@ TEST_F(RulesCards2Test, RulesCards2_CR194_YasuoWindrider_BothPrintings_ThirdMove
                 state.getObject(tianna).location = std::nullopt;
                 state.getObject(tianna).zone = ZoneType::Banishment;
             },
-            [&] { moveThrice(open); });
+            [&] { moveThrice(open); },
+            /*cleanup_declares_win=*/true);
     }
 }
 
@@ -468,8 +471,7 @@ TEST_F(RulesCards2Test, RulesCards2_CR194_ArenasGreatest_PointGoesThroughScorePo
     state.turn.turn_player = P2;
     fireTriggerAs(kArenasGreatest, P2, arena, TriggerType::AtStartOfBeginning, exec);
     EXPECT_EQ(state.player(P2).score, 8);
-    EXPECT_TRUE(state.game_over);
-    EXPECT_EQ(state.winner, P2);
+    EXPECT_FALSE(state.game_over) << "the win is declared in a cleanup, not as the point is gained";
 }
 
 TEST_F(RulesCards2Test, RulesCards2_CR164_PowerNexus_PaysFourPowerByRecyclingRunes) {
@@ -489,7 +491,7 @@ TEST_F(RulesCards2Test, RulesCards2_CR164_PowerNexus_PaysFourPowerByRecyclingRun
         << "CR 164.2.b: [A][A][A][A] paid by recycling runes, ready or exhausted";
     EXPECT_EQ(state.player(P1).rune_deck.size(), 4u);
     EXPECT_EQ(state.player(P1).score, 8);
-    EXPECT_TRUE(state.game_over) << "CR 194.1.c: the point goes through scorePoints";
+    EXPECT_FALSE(state.game_over) << "CR 323.1: the win is declared in a cleanup";
 }
 
 TEST_F(RulesCards2Test, RulesCards2_CR445_PowerNexus_NotOfferedWhenFourPowerCantBePaid) {
@@ -542,8 +544,7 @@ TEST_F(RulesCards2Test, RulesCards2_CR383_Draven_DiedInCombat_OpponentGainsThePo
     fireTriggerAs(kDravenAudacious, P1, draven, TriggerType::WhenIDie, exec);
 
     EXPECT_EQ(state.player(P2).score, 8) << "\"They gain 1 point\"";
-    EXPECT_TRUE(state.game_over) << "CR 194.1.c: through scorePoints";
-    EXPECT_EQ(state.winner, P2);
+    EXPECT_FALSE(state.game_over) << "CR 323.1: the win is declared in a cleanup";
 }
 
 TEST_F(RulesCards2Test, RulesCards2_CR383_Draven_DiedAsAnAttacker_CountsAsInCombat) {

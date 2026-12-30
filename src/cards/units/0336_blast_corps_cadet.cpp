@@ -53,9 +53,6 @@ public:
             ctx.state.getObject(ctx.source).card_counters.erase("__blastcorps_paid");
         if (tgt == kInvalidId || !ctx.state.objectExists(tgt)) return;
         ctx.executor.dealDamage(tgt, 2, ctx.source);
-        if (ctx.state.objectExists(tgt) &&
-            ctx.state.getObject(tgt).hasLethalDamage())
-            ctx.executor.killObject(tgt);
         RIFT_TRACE(ctx.events, "BLAST CORPS CADET: paid [1][R] -> dealt 2 to a BF unit");
     }
 private:

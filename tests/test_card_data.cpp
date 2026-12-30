@@ -39,6 +39,10 @@ TEST_F(CardDataTest, BannedCardsAreMarkedBanned) {
         "Stealthy Pursuer", "The Arena's Greatest", "Aspirant's Climb",
         // 2026-09-18
         "Ekko, Recurrent", "Stacked Deck",
+        // 2026-11-23
+        "Brynhir Thundersong", "Zhonya's Hourglass", "Dazzling Aurora",
+        "Nocturne, Horrifying", "Rhasa the Sunderer", "Baited Hook",
+        "Stellacorn Herder", "Emperor's Dais", "Star Spring",
     };
     for (const char* name : banned) {
         const CardDef* c = db.findByName(name);
@@ -56,10 +60,11 @@ TEST_F(CardDataTest, NonBannedCardIsNotBanned) {
 TEST_F(CardDataTest, BannedCountMatchesList) {
     int n = 0;
     for (const auto& [id, def] : db.all()) if (def.banned) ++n;
-    // Exactly the 12 Standard ban-list names: a card banned by mistake is as
-    // wrong as a missed ban. (Master Yi, Wuju Bladesman is 2v2-only; this
-    // engine is 1v1, so he stays legal.)
-    EXPECT_EQ(n, 12) << "banned-card count must match the Standard ban list";
+    // The Standard ban-list names that exist in this pool: 12 from the earlier
+    // lists, plus the nine cards of the 2026-11-23 list. Riven, Broken Blade
+    // is on that list and is not in this pool. (Master Yi, Wuju Bladesman is
+    // 2v2-only; this engine is 1v1, so he stays legal.)
+    EXPECT_EQ(n, 21) << "banned-card count must match the Standard ban list";
 }
 
 // ── Errata adherence ──────────────────────────────────────────────────────
