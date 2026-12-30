@@ -27,10 +27,9 @@ public:
         // "Pay any amount of Energy to [Add] that much [A]." CR 445.2 / 164.2.a:
         // the Energy may be floating or come from exhausting ready runes, so X
         // ranges over everything payable (payableEnergy), not just the pool.
-        // pickXAmount publishes one int-coded MakeChoice per X and the action
-        // vocabulary has 16 int slots (0..15), so X is capped at 15.
+        // X runs up to what is payable, capped at 64.
         // [Add] abilities count: the payment may use them (CR 357.1.a; M2).
-        int max_x = ctx.executor.maxPayableEnergy(ctx.controller, 15);
+        int max_x = ctx.executor.maxPayableEnergy(ctx.controller, 64);
         // An [Add] ability resolves as it is activated (CR 401.2): no separate finalization (batch M1).
         int x = pickXAmount(ctx, "Ancient Henge: pay X energy → Add X [A]",
                              0, max_x);

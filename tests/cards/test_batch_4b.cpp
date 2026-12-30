@@ -420,6 +420,9 @@ TEST_F(Batch4bTest, B3_ImmortalPhoenixOnTheBoardDoesNotTrigger) {
     addUnit(P1, kImmortalPhoenix, 0, 0);
     auto victim = addUnit(P2, kShipyardSkulker, 2, 0);
     auto seeker = addToHand(P1, kVoidSeeker);
+    // Void Seeker draws. An empty deck and trash burns out until the opponent
+    // wins, and that win ends the game before the cleanup that kills lethal damage.
+    addToDeck(P1, kVoidSeeker);
     fund(P1, 2, 2);   // the spell, and [1][R] if anything asked for it
     EnginePathAgent agent(EnginePathAgent::choosing(victim));
     std::vector<std::string> lines;
@@ -435,6 +438,8 @@ TEST_F(Batch4bTest, B3_ImmortalPhoenixInTheTrashTriggers) {
     ps(P1).trash.push_back(phoenix);
     auto victim = addUnit(P2, kShipyardSkulker, 2, 0);
     auto seeker = addToHand(P1, kVoidSeeker);
+    // Keep the draw from recycling the trash: the Phoenix has to stay there.
+    addToDeck(P1, kVoidSeeker);
     fund(P1, 0, 0);
     std::vector<std::string> lines;
     EnginePathAgent agent(EnginePathAgent::choosing(victim, EnginePathAgent::May::No));

@@ -915,6 +915,13 @@ public:
                             GameObjectId dying_unit) const {
         return replacementAppliesTo(state, self, controller, dying_unit) == Applies::Yes;
     }
+    /// Whether the replacement's payment can be made, counting [Add] abilities
+    /// (Altar of Blood). Default: the replacement has no such payment.
+    virtual bool replacementPaymentAvailable(EffectExecutor& /*exec*/, const GameState& /*state*/,
+                                             GameObjectId /*self*/, PlayerId /*controller*/,
+                                             GameObjectId /*dying_unit*/) const {
+        return true;
+    }
 
     // ── Equipment / Equip (CR 716-725, 818) ──
     /// Whether this gear has an equip ability.

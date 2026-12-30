@@ -43,9 +43,6 @@ public:
         if (!splitDamageAmong(ctx, "Volibear, Furious", 5, ctx.source, legal, damaged,
                               /*may_choose_none=*/true)) return;
         // Kill only after all of the damage is marked.
-        {   // the batch is for these kills only
-            ctx.executor.killLethallyDamagedTogether(damaged);   // they die at the same time
-        }
         if (!damaged.empty())
             RIFT_TRACE(ctx.events, "VOLIBEAR: dealt 5 split among enemy units here");
     }

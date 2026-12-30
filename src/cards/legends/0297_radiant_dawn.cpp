@@ -20,6 +20,10 @@ public:
     // and simply isn't buffed (CR 427.1.b).
     unsigned choicesAtFinalization() const override { return kFinalizeTrigger; }
     TriggerType triggerType() const override { return TriggerType::WhenYouStun; }
+    // "When you stun one or more enemy units": once for the batch.
+    bool triggersOncePerBatch(TriggerType trigger) const override {
+        return trigger == TriggerType::WhenYouStun;
+    }
     void onTrigger(CardContext& ctx,
                    const std::vector<GameObjectId>& /*targets*/) override {
         std::vector<GameObjectId> friendly;

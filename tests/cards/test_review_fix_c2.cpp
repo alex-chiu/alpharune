@@ -1118,7 +1118,7 @@ TEST_F(ReviewFixC2Test, MysticReversal_TheNewControllerMakesNewChoices) {
     auto prison = pushSpellOnChain(P2, kRunePrison, {mine});
 
     // The spell is chosen first (CR 355.9.a.2; testing phase D21).
-    EnginePathAgent agent(script({O(prison), O(theirs)}));
+    EnginePathAgent agent(script({O(prison), V(1), O(theirs)}));
     playThroughEngine(addToHand(P1, kMysticReversal), &agent);
     EXPECT_TRUE(state.getObject(theirs).is_stunned);
     EXPECT_FALSE(state.getObject(mine).is_stunned);

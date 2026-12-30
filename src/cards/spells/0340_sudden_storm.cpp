@@ -23,10 +23,6 @@ public:
         auto& tgt = ctx.state.getObject(targets[0]);
         int dmg = (tgt.combat_designation == CombatDesignation::Attacker) ? 4 : 2;
         ctx.executor.dealDamage(targets[0], dmg, ctx.source);
-        if (ctx.state.objectExists(targets[0]) &&
-            ctx.state.getObject(targets[0]).hasLethalDamage()) {
-            ctx.executor.killObject(targets[0]);
-        }
         RIFT_TRACE(ctx.events, "SUDDEN STORM: deal " + std::to_string(dmg));
     }
 private:

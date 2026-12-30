@@ -28,12 +28,14 @@ public:
             if (mine != CombatDesignation::Attacker &&
                 mine != CombatDesignation::Defender)
                 continue;  // not currently attacking or defending
+            // CR 740.2.a: alone when no other friendly unit is at the same location.
             bool alone = true;
             for (auto& [oid, o] : state.objects.onBoard()) {
                 if (oid == sid) continue;
                 if (!o.isUnit() || o.controller != controller) continue;
                 if (o.battlefieldId() != my_bf) continue;
-                if (o.combat_designation == mine) { alone = false; break; }
+                alone = false;
+                break;
             }
             if (!alone) continue;
             GameObject::AuraEffect ae;

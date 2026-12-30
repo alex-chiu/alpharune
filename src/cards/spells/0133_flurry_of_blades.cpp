@@ -26,9 +26,6 @@ public:
             if (ctx.state.objectExists(id))
                 ctx.executor.dealDamage(id, 1, ctx.source);
         }
-        {   // the batch is for these kills only
-            ctx.executor.killLethallyDamagedTogether(to_damage);   // they die at the same time
-        }
     }
 private:
     const CardDef def_ = [] {

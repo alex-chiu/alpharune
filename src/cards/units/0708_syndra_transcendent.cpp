@@ -3,6 +3,7 @@
 #include "core/game_state.h"
 #include "core/events.h"
 #include "engine/effect_executor.h"
+#include "cards/card_helpers.h"
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -26,7 +27,7 @@ public:
             auto bf = obj.battlefieldId();
             if (!bf) continue;
             for (const auto& b : state.battlefields) {
-                if (b.id == *bf && b.showdown_in_progress) {
+                if (b.id == *bf && battlefieldInShowdown(b)) {
                     auto& ps = state.player(controller);
                     ps.spells_have_repeat_energy = 2;
                     ps.spells_have_repeat_power = 1;

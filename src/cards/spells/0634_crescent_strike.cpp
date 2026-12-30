@@ -30,9 +30,6 @@ public:
             if (obj.battlefieldId() == bf) hit.push_back(id);
         }
         for (auto id : hit) ctx.executor.dealDamage(id, id == main ? 4 : 1, ctx.source);
-        {   // the batch is for these kills only
-            ctx.executor.killLethallyDamagedTogether(hit);   // they die at the same time
-        }
     }
     TargetRequirements getTargetRequirements() const override {
         return TargetRequirements{.count = 1, .must_be_unit = true, .must_be_enemy = true,

@@ -33,9 +33,6 @@ public:
         if (finalizingChoices(ctx)) return;   // choices end here (CR 383.3)
         if (t == kInvalidId) return;          // none / mistarget / waiting
         ctx.executor.dealDamage(t, 1, ctx.source);
-        if (ctx.state.getObject(t).location.has_value() &&
-            ctx.state.getObject(t).hasLethalDamage())
-            ctx.executor.killObject(t);
     }
 private:
     const CardDef def_ = [] {

@@ -84,9 +84,6 @@ public:
         int m_other = ctx.state.getObject(other).current_might;
         ctx.executor.dealDamage(other, m_mover, mover);
         ctx.executor.dealDamage(mover, m_other, other);
-        {   // the batch is for these kills only
-            ctx.executor.killLethallyDamagedTogether(std::vector<GameObjectId>{mover, other});   // they die at the same time
-        }
         RIFT_TRACE(ctx.events, "DRAGON'S RAGE: mutual-Might damage");
     }
     TargetRequirements getTargetRequirements() const override {

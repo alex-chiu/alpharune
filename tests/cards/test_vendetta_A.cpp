@@ -175,10 +175,12 @@ TEST_F(VendettaA, Vendetta_ForsakenBaccai_BuffOnlyWithFewerRunes) {
     auto unit = addUnit(P1, kForsakenBaccai, 0, 0);
     runes(P1, 2);
     runes(P2, 2);
-    fireTriggerAs(kForsakenBaccai, P1, unit, TriggerType::AtStartOfBeginning, exec);
+    // The intervening "if" is judged when the phase starts (CR 383.2.a.1).
+    EXPECT_FALSE(triggersNow(kForsakenBaccai, P1, unit, TriggerType::AtStartOfBeginning));
     EXPECT_EQ(state.getObject(unit).current_might, 2) << "equal runes is not fewer";
 
     runes(P2, 1);
+    EXPECT_TRUE(triggersNow(kForsakenBaccai, P1, unit, TriggerType::AtStartOfBeginning));
     fireTriggerAs(kForsakenBaccai, P1, unit, TriggerType::AtStartOfBeginning, exec);
     EXPECT_EQ(state.getObject(unit).current_might, 3);
     EXPECT_EQ(state.getObject(unit).temp_might_bonus, 1) << "this turn only";
@@ -190,11 +192,12 @@ TEST_F(VendettaA, Vendetta_OasisRaider_MightAndGankingWithFewerRunes) {
     auto unit = addUnit(P1, kOasisRaider, 0, 0);
     runes(P1, 3);
     runes(P2, 3);
-    fireTriggerAs(kOasisRaider, P1, unit, TriggerType::AtStartOfBeginning, exec);
+    EXPECT_FALSE(triggersNow(kOasisRaider, P1, unit, TriggerType::AtStartOfBeginning));
     EXPECT_EQ(state.getObject(unit).current_might, 4);
     EXPECT_FALSE(state.getObject(unit).hasKeyword(Keyword::Ganking));
 
     runes(P2, 1);
+    EXPECT_TRUE(triggersNow(kOasisRaider, P1, unit, TriggerType::AtStartOfBeginning));
     fireTriggerAs(kOasisRaider, P1, unit, TriggerType::AtStartOfBeginning, exec);
     EXPECT_EQ(state.getObject(unit).current_might, 6);
     EXPECT_TRUE(state.getObject(unit).hasKeyword(Keyword::Ganking));

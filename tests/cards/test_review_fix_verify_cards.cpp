@@ -2158,7 +2158,7 @@ TEST_F(VerifyCardsTest, SunDisc_UnarmedDoesNotTriggerWhenAUnitIsPlayed) {
     ASSERT_GE(ps(P1).cards_played_this_turn, 1);
     activate(disc);
     auto second = addToHand(P1, kRecruit);
-    EXPECT_TRUE(disc_ability_seen(second)) << "armed: the ability is on the chain";
+    EXPECT_FALSE(disc_ability_seen(second)) << "enters ready at play time, with no chain ability";
     ASSERT_TRUE(onBoard(second));
     EXPECT_FALSE(o(second).is_exhausted) << "\"enters ready\"";
 }
@@ -2385,19 +2385,18 @@ TEST_F(VerifyCardsTest, BulletTime_TheBattlefieldIsNamedBeforeTheOpponentCanResp
 }
 
 TEST_F(VerifyCardsTest, BulletTime_XIsCappedAtTheFifteenTheActionVocabularyEncodes) {
-    // pickXAmount publishes one int-coded choice per X; the action vocabulary
-    // has 16 int slots (openspiel::kNumIntChoices): 0..15.
+    // Official text: pay any amount. 20 Power offers X = 0..20.
     auto spell = addToHand(P1, kBulletTime);
     auto enemy = addUnit(P2, kInvalidId, 99, 0);
     ps(P1).rune_pool.universal_power = 20;
-    EnginePathAgent agent(EnginePathAgent::script({0, 15}));
+    EnginePathAgent agent(EnginePathAgent::script({0, 20}));
     playThroughEngine(spell, &agent);
     ASSERT_EQ(agent.prompts.size(), 2u);
-    EXPECT_EQ(agent.prompts[1].size(), 16u) << "X = 0..15";
-    EXPECT_TRUE(promptOffersValue(agent, 1, 15));
-    EXPECT_FALSE(promptOffersValue(agent, 1, 16));
-    EXPECT_EQ(o(enemy).damage_marked, 15);
-    EXPECT_EQ(ps(P1).rune_pool.universal_power, 5);
+    EXPECT_EQ(agent.prompts[1].size(), 21u) << "X = 0..20";
+    EXPECT_TRUE(promptOffersValue(agent, 1, 16));
+    EXPECT_TRUE(promptOffersValue(agent, 1, 20));
+    EXPECT_EQ(o(enemy).damage_marked, 20);
+    EXPECT_EQ(ps(P1).rune_pool.universal_power, 0);
 }
 
 // ── 3. Promising Future 115: only one of the top five can be banished ──

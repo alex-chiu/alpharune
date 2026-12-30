@@ -58,9 +58,6 @@ public:
                                  enumerateLegalTargets(ctx.state, ctx.controller, 0));
         if (picked == kInvalidId || !ctx.state.objectExists(picked)) return;
         ctx.executor.dealDamage(picked, 3, ctx.source);
-        if (ctx.state.objectExists(picked) &&
-            ctx.state.getObject(picked).hasLethalDamage())
-            ctx.executor.killObject(picked);
         RIFT_TRACE(ctx.events, "XERATH FREED: dealt 3 to a unit");
     }
 private:

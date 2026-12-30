@@ -36,9 +36,6 @@ public:
         if (!ctx.state.getObject(ctx.source).location.has_value()) return;
         const int dmg = ctx.state.getObject(ctx.source).current_might;
         ctx.executor.dealDamage(t, dmg, ctx.source);
-        if (ctx.state.getObject(t).location.has_value() &&
-            ctx.state.getObject(t).hasLethalDamage())
-            ctx.executor.killObject(t);
     }
 private:
     const CardDef def_ = [] {

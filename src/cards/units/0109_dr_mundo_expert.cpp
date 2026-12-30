@@ -31,12 +31,11 @@ public:
     }
 
     // "At the start of your Beginning Phase, recycle 3 from your trash."
-    // The trash is a public zone, so the three cards are targets (CR
-    // 355.10.a), chosen as the ability is finalized (CR 383.3, 403.2): one
-    // prompt each (slots 7, 9, 11). With fewer than three cards there the
-    // third has no legal choice and the ability is removed (CR 403.4, read
-    // strictly: judge question 15). A chosen card that has left the trash as
-    // it resolves is a mistarget; the others are still recycled.
+    // The trash is a public zone, so the cards are targets (CR 355.10.a),
+    // chosen as the ability is finalized (CR 383.3, 403.2): one prompt each.
+    // CR 417.6 names this card: if fewer than three cards are there, recycle
+    // as many as you can. A chosen card that has left the trash as it
+    // resolves is a mistarget; the others are still recycled.
     TriggerType triggerType() const override { return TriggerType::AtStartOfBeginning; }
     unsigned choicesAtFinalization() const override { return kFinalizeTrigger; }
     void onTrigger(CardContext& ctx, const std::vector<GameObjectId>& /*targets*/) override {
@@ -54,7 +53,9 @@ public:
             "Dr. Mundo: recycle which card from your trash (2 left)",
             "Dr. Mundo: recycle which card from your trash (1 left)"};
         std::vector<GameObjectId> chosen;
-        for (size_t k = 0; k < 3; ++k) {
+        // Recycle as many as there are, up to three (CR 417.6).
+        const size_t want = std::min<size_t>(3, ps.trash.size());
+        for (size_t k = 0; k < want; ++k) {
             const auto pick = selectTargetOrNone(*this, ctx, kLabels[k],
                                                  inTrash(chosen), 7 + 2 * k, /*allow_none=*/false);
             if (!pick.has_value()) return;   // waiting for the agent

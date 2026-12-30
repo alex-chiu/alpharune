@@ -37,6 +37,7 @@ private:
         d.energy_cost = 4;
         d.might = 3;
         d.rarity = Rarity::Uncommon;
+        d.banned = true;  // constructed ban list, 2026-11-23
         d.ability_text = R"RB(When I move, draw 1.)RB";
         d.image_url = R"RB(https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/1e7960a35d45dd55e934260ea23307853aa5afd4-744x1039.png)RB";
         return d;

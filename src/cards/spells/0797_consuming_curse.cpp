@@ -33,8 +33,6 @@ public:
             if (ctx.state.getObject(cid).name == def().name) ++bonus;
         }
         ctx.executor.dealDamage(picked, 2 + bonus, ctx.source);
-        if (ctx.state.objectExists(picked) && ctx.state.getObject(picked).hasLethalDamage())
-            ctx.executor.killObject(picked);
     }
 private:
     const CardDef def_ = [] {

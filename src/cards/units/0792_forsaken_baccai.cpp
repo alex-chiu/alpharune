@@ -18,11 +18,14 @@ public:
     // "If you control fewer runes than an opponent at the start of your
     //  Beginning Phase, give me +1 [M] this turn."
     TriggerType triggerType() const override { return TriggerType::AtStartOfBeginning; }
+    // The "if" is judged when the Beginning Phase starts (CR 383.2.a.1).
+    bool triggerCondition(const GameState& state, GameObjectId /*source*/, PlayerId controller,
+                          TriggerType, GameObjectId) const override {
+        return runesControlled(state, controller) < runesControlled(state, opponent(controller));
+    }
     void onTrigger(CardContext& ctx, const std::vector<GameObjectId>& /*targets*/) override {
         if (!ctx.state.objectExists(ctx.source)) return;
         if (!ctx.state.getObject(ctx.source).location.has_value()) return;
-        if (runesControlled(ctx.state, ctx.controller) >=
-            runesControlled(ctx.state, opponent(ctx.controller))) return;
         ctx.executor.giveTemporaryMight(ctx.source, 1);
         RIFT_TRACE(ctx.events, "FORSAKEN BACCAI: fewer runes -> +1 [M] this turn");
     }

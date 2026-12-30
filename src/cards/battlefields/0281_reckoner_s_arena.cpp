@@ -37,8 +37,9 @@ public:
     // checks). A bare executor with no engine behind it (unit tests) has no
     // trigger manager, so queueConquerAbility writes the item itself there.
     // Conquer effects an Equipment gives its unit ("When I conquer, ..." in the
-    // gear's effect text) are run inline through Card::onEquippedTrigger, which
-    // is how TriggerManager::fireEquippedTriggers runs them for a real conquer.
+    // gear's effect text) are queued the same way a real conquer queues them
+    // (TriggerManager::queueEquippedTrigger). A bare executor with no engine
+    // still runs them inline.
     TriggerType triggerType() const override { return TriggerType::WhenYouHoldHere; }
 
     static bool isConquerTrigger(TriggerType t) {
@@ -127,10 +128,16 @@ public:
                 if (gear.card_def_id == kInvalidId) continue;
                 Card* gc = ctx.registry->get(gear.card_def_id);
                 if (!gc || !isConquerTrigger(gc->equippedTriggerType())) continue;
-                CardContext sub{ctx.state, ctx.events, ctx.executor, ctx.controller, gid};
-                sub.firing_trigger = gc->equippedTriggerType();
-                sub.registry = ctx.registry;
-                gc->onEquippedTrigger(sub, uid, {});
+                // On the chain, as a real conquer queues it (CR 383.4.g).
+                if (ctx.executor.canQueueTriggers())
+                    ctx.executor.queueEquippedAbility(gid, uid, ctx.controller,
+                                                      gc->equippedTriggerType());
+                else {
+                    CardContext sub{ctx.state, ctx.events, ctx.executor, ctx.controller, gid};
+                    sub.firing_trigger = gc->equippedTriggerType();
+                    sub.registry = ctx.registry;
+                    gc->onEquippedTrigger(sub, uid, {});
+                }
                 ++activated;
             }
         }

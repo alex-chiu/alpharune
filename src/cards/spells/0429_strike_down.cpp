@@ -92,9 +92,6 @@ public:
         if (enemy != kInvalidId && ctx.state.objectExists(enemy)) {
             int dmg = ctx.state.getObject(unit).current_might;
             ctx.executor.dealDamage(enemy, dmg, unit);
-            if (ctx.state.objectExists(enemy) &&
-                ctx.state.getObject(enemy).hasLethalDamage())
-                ctx.executor.killObject(enemy);
         }
         // Then detach an Equipment from it.
         if (detach != kInvalidId && ctx.state.objectExists(detach) &&

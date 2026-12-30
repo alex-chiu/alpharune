@@ -75,9 +75,6 @@ public:
         int em = ctx.state.getObject(enemy).current_might;
         ctx.executor.dealDamage(enemy, fm, friendly);
         ctx.executor.dealDamage(friendly, em, enemy);
-        {   // the batch is for these kills only
-            ctx.executor.killLethallyDamagedTogether(std::vector<GameObjectId>{friendly, enemy});   // they die at the same time
-        }
         RIFT_TRACE(ctx.events, "GENTLEMEN'S DUEL: +3 [M] to friendly, then duel ("
                             + std::to_string(fm) + " vs " + std::to_string(em) + ")");
     }

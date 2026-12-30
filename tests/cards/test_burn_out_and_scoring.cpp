@@ -307,6 +307,8 @@ TEST_F(BurnOutScoringTest, ScoreHold_AtPenultimate_AlwaysGrantsWinningPoint) {
     BattlefieldId bf0 = s.battlefields[0].id;
 
     engine_->testHook_scoreHold(P1, bf0);
+    // The win is declared in a cleanup (CR 323.1), not as the point is scored.
+    engine_->testHook_cleanup();
 
     EXPECT_EQ(s.player(P1).score, s.mode.victory_score);
     EXPECT_TRUE(s.game_over);
@@ -324,6 +326,8 @@ TEST_F(BurnOutScoringTest, ScoreConquer_AtPenultimate_AllBFsScored_GrantsWinning
     s.player(P1).battlefields_scored_this_turn.insert(bf1);
 
     engine_->testHook_scoreConquer(P1, bf0);
+    // The win is declared in a cleanup (CR 323.1), not as the point is scored.
+    engine_->testHook_cleanup();
 
     EXPECT_EQ(s.player(P1).score, s.mode.victory_score);
     EXPECT_TRUE(s.game_over);

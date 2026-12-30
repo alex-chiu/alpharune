@@ -58,6 +58,12 @@ public:
         fireTrigger(source, controller, 0, trigger, subject);
     }
 
+    /// Put `gear`'s equipped ability for `trigger` on the chain, with `unit`
+    /// as the unit it speaks for (ChainItem::equipped_unit). No-op if the
+    /// gear's Card does not declare that equipped trigger.
+    void queueEquippedTrigger(GameObjectId gear, GameObjectId unit,
+                              PlayerId controller, TriggerType trigger);
+
 
 private:
     ResolveAddNowFn resolve_add_now_;
@@ -80,12 +86,6 @@ private:
     /// Check attached gear for equipped triggers matching an event on a unit.
     void fireEquippedTriggers(GameObjectId unit, PlayerId controller,
                                TriggerType trigger);
-
-    /// Put `gear`'s equipped ability for `trigger` on the chain, with `unit`
-    /// as the unit it speaks for (ChainItem::equipped_unit). No-op if the
-    /// gear's Card does not declare that equipped trigger.
-    void queueEquippedTrigger(GameObjectId gear, GameObjectId unit,
-                              PlayerId controller, TriggerType trigger);
 
     /// Put `object`'s own "When I die" ability on the chain (once more per
     /// Deathknell-doubling effect its controller has).

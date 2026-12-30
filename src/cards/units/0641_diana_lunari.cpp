@@ -57,7 +57,9 @@ public:
             /*source_zone=*/ZoneType::MainDeck,
         });
         if (card.isSpell()) {
-            deck::drawTop(ctx.state, ctx.controller, knowledge::everyone());
+            const GameObjectId drawn = deck::takeTop(ctx.state, ctx.controller, deck::Place::Held,
+                                                     knowledge::everyone());
+            ctx.executor.drawHeldCard(ctx.controller, drawn, /*seen_by_all=*/true);
             RIFT_TRACE(ctx.events, "DIANA LUNARI: revealed spell " + card.name +
                                  " -> draw it");
         } else {

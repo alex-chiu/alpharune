@@ -75,19 +75,16 @@ public:
             });
         if (!splitDamageAmong(ctx, "Alpha Strike", total, src, legal, damaged)) return;
 
-        // Kill lethally-damaged units (after all damage is marked); gain 1 XP
-        // per unit this kills.
-        int kills = 0;
-        {   // the batch is for these kills only
-            kills += static_cast<int>(ctx.executor.killLethallyDamagedTogether(damaged).size());   // they die at the same time
-        }
-        // "Then for each unit this kills, do this: Gain 1 XP." — one
-        // reflexive trigger per unit killed (CR 388.1.a, 389.2), each a chain
-        // item of its own.
-        for (int i = 0; i < kills; ++i)
-            ctx.executor.queueReflexiveTrigger(ctx.source, ctx.controller, 0);
-        if (kills > 0)
-            RIFT_TRACE(ctx.events, "ALPHA STRIKE: " + std::to_string(kills) + " kill(s)");
+        // Lethal damage kills in the following cleanup (CR 142.4.a, 323.4).
+        // "Then for each unit this kills, do this: Gain 1 XP." waits for that
+        // death: one watch per unit this damage left with lethal damage.
+        for (auto id : damaged) watchIfThisDamageKills(ctx, id);
+    }
+    // The death watch fires this onTrigger. The spell does not listen for deaths.
+    void onTrigger(CardContext& ctx, const std::vector<GameObjectId>&) override {
+        if (ctx.firing_trigger != TriggerType::WhenIDie) return;
+        // One reflexive trigger per unit this killed (CR 388.1.a, 389.2).
+        ctx.executor.queueReflexiveTrigger(ctx.source, ctx.controller, 0);
     }
     bool hasReflexiveTrigger() const override { return true; }
     void onReflexiveTrigger(CardContext& ctx, int /*index*/,

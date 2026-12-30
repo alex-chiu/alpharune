@@ -54,6 +54,7 @@ private:
         d.domains = {Domain::Calm};
         d.energy_cost = 2;
         d.rarity = Rarity::Rare;
+        d.banned = true;  // constructed ban list, 2026-11-23
         d.keywords.set(Keyword::Hidden);
         d.ability_text = R"RB([Hidden] (Hide now for [A] to react with later for [0].)
 If a friendly unit would die, kill this instead. Heal that unit, exhaust it, and recall it. (Send it to base. This isn't a move.))RB";

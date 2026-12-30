@@ -22,8 +22,11 @@ public:
     ActivationCost getActivationCost() const override { return {.exhaust = true}; }
     bool isReactionAbility() const override { return true; }
     // "[Legion] — [Add] [1]. (Get the effect if you've played a card this
-    // turn.)" The ability can always be activated; without Legion it does
-    // nothing. This legend's Legion asks for "a card", not "another card".
+    // turn.)" Inactive until that condition holds (CR 727.1). This legend's
+    // Legion asks for "a card", not "another card".
+    bool canActivateAbility(const GameState& state, PlayerId controller) const override {
+        return state.player(controller).cards_played_this_turn >= 1;
+    }
     void onActivate(CardContext& ctx,
                     const std::vector<GameObjectId>& /*targets*/) override {
         if (ctx.state.player(ctx.controller).cards_played_this_turn < 1) {

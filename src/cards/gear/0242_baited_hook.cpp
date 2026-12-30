@@ -118,14 +118,10 @@ public:
                 to_recycle.push_back(cid);
             }
         }
-        // Insert recycled cards at the bottom (front).
-        for (auto it = to_recycle.rbegin(); it != to_recycle.rend(); ++it) {
-            deck::putOnBottom(ctx.state, ctx.controller, *it, deck::Place::Held, looker);
-        }
-        // These cards were Recycled (CR 437.1): announce it once, the way
-        // EffectExecutor::recycleCards does ("When you recycle ...").
+        // Two or more Main Deck cards recycled together go to the bottom in a
+        // random order (CR 417.5). recycleCards takes them from Held.
         if (!to_recycle.empty())
-            ctx.events.emit(ObjectStateChangedEvent{to_recycle.front(), "recycled_main"});
+            ctx.executor.recycleCards(ctx.controller, to_recycle, looker);
         RIFT_TRACE(ctx.events, "BAITED HOOK: kill friendly, dig top 5, recycle rest");
     }
 private:
@@ -143,6 +139,7 @@ private:
         d.domains = {Domain::Order};
         d.energy_cost = 3;
         d.rarity = Rarity::Epic;
+        d.banned = true;  // constructed ban list, 2026-11-23
         d.ability_text = R"RB([1][C], [E]: Kill a friendly unit. Look at the top 5 cards of your Main Deck. You may banish a unit from among them that has Might up to 1 more than the killed unit and play it, ignoring its cost. Then recycle the rest.)RB";
         d.image_url = R"RB(https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/7b4e6a1e32878a7d5fe4e40869c83e47ea08de7c-744x1039.png?accountingTag=RB)RB";
         return d;

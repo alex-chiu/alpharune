@@ -51,10 +51,13 @@ public:
     }
     void onActivate(CardContext& ctx, const std::vector<GameObjectId>&) override {
         KeywordSet kw; kw.set(Keyword::Deflect);
-        auto loc = ctx.state.getObject(ctx.source).location
-                       .value_or(LocationId{BaseLocation{ctx.controller}});
+        // No location is printed: base or a battlefield its controller controls (CR 355.2.a).
+        // At resolution: an effect play's location is chosen as it plays (CR 420.3.b.2).
+        const int dest = pickTokenDest(*this, ctx, "Gutter Palace: play the Bird to");
+        if (dest < 0) return;
         ctx.executor.createToken(ctx.controller, CardType::Unit, "Bird", 1,
-                                  {"Bird"}, kw, loc, /*enter_ready=*/false);
+                                  {"Bird"}, kw, destLocation(ctx.controller, dest),
+                                  /*enter_ready=*/false, tokenPlayLocations(ctx));
         RIFT_TRACE(ctx.events, "GUTTER PALACE: play 1M Bird token with [Deflect]");
     }
 private:

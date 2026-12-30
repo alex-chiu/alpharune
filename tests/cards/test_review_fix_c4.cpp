@@ -617,13 +617,14 @@ TEST_F(C4Test, DrMundoExpert_ExactlyThreeAreAllRecycled) {
 }
 
 TEST_F(C4Test, DrMundoExpert_Pin_FewerThanThreeAreNotRecycled) {
+    // CR 417.6: recycle as many as you can when fewer than three are there.
     auto mundo = addUnit(P1, kDrMundoExpert);
     inTrashOf(P1, kIncinerate);
     inTrashOf(P1, kIncinerate);
     EnginePathAgent agent;
     fireTriggerThroughEngine(mundo, TriggerType::AtStartOfBeginning, &agent);
-    EXPECT_EQ(trashSize(P1), 2);
-    EXPECT_EQ(deckSize(P1), 0);
+    EXPECT_EQ(trashSize(P1), 0);
+    EXPECT_EQ(deckSize(P1), 2);
 }
 
 // ─── 03 / 07: choices, costs and re-entry ───────────────────────────────────

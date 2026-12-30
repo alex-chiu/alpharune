@@ -43,9 +43,6 @@ public:
         std::sort(to_damage.begin(), to_damage.end());
         for (auto id : to_damage)
             ctx.executor.dealDamage(id, 3, ctx.source);
-        {   // the batch is for these kills only
-            ctx.executor.killLethallyDamagedTogether(to_damage);   // they die at the same time
-        }
         RIFT_TRACE(ctx.events, "FIRESTORM: 3 to all enemy units at one battlefield");
     }
 private:

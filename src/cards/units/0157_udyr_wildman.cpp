@@ -73,9 +73,6 @@ public:
         switch (mode) {
         case 0:  // Deal 2 to a unit at a battlefield
             ctx.executor.dealDamage(t, 2, ctx.source);
-            if (ctx.state.getObject(t).location.has_value() &&
-                ctx.state.getObject(t).hasLethalDamage())
-                ctx.executor.killObject(t);
             break;
         case 1:  // Stun a unit at a battlefield
             ctx.executor.stunUnitBy(t, ctx.source);

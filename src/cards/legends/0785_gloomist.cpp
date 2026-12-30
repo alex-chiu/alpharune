@@ -30,8 +30,7 @@ public:
             "Gloomist: exhaust to draw 1?", still_legal);
         if (conf == -1) return;
         if (conf == 0) return;
-        auto& legend = ctx.state.getObject(ctx.source);
-        if (costDueNow(ctx)) legend.is_exhausted = true;
+        if (costDueNow(ctx)) ctx.executor.exhaustObject(ctx.source);
         if (finalizingChoices(ctx)) return;   // choices and costs end here (CR 383.3)
         ctx.executor.drawCards(ctx.controller, 1);
         RIFT_TRACE(ctx.events, "TRIGGER: Gloomist exhausts to draw 1");

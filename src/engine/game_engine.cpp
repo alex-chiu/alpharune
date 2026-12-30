@@ -255,6 +255,10 @@ void GameEngine::initSubsystems() {
         [this](GameObjectId source, PlayerId controller, TriggerType t, GameObjectId subject) {
             trigger_manager_->queueTrigger(source, controller, t, subject);
         });
+    effect_executor_->setQueueEquipped(
+        [this](GameObjectId gear, GameObjectId unit, PlayerId controller, TriggerType t) {
+            trigger_manager_->queueEquippedTrigger(gear, unit, controller, t);
+        });
     effect_executor_->setQueueReflexive(
         [this](GameObjectId source, PlayerId controller, int index, std::vector<int32_t> data) {
             trigger_manager_->queueReflexive(source, controller, index, std::move(data));
@@ -1088,8 +1092,9 @@ void GameEngine::scoringStep() {
     // The hold abilities are one batch, which their controllers order (CR
     // 383.3.d); nothing an ability or a reaction does can change whether the
     // next battlefield is held (finding D72: each hold's abilities used to
-    // resolve before the next hold). A hold that wins the game ends it there
-    // (scoreHold checks the win as the point is scored).
+    // resolve before the next hold). Every controlled battlefield is held
+    // before the win is declared (CR 315.2.b.2); the win itself is a cleanup
+    // check (CR 323.1), after the score abilities resolve.
     auto player = state_.turn.turn_player;
     {
         const SimultaneousTriggers together(state_.chain);
@@ -1098,7 +1103,6 @@ void GameEngine::scoringStep() {
             const auto held_by = state_.battlefields[bi].controller;
             if (held_by.has_value() && *held_by == player) {
                 scoreHold(player, held_id);
-                if (state_.game_over) return;
             }
         }
     }
@@ -1146,9 +1150,9 @@ void GameEngine::drawPhase() {
 
     // Skip (CR 444): "Skip your Draw Phase." replaces the phase with nothing —
     // no draw, and nothing that would happen as a result of it.
+    // Rune Pools empty at the start of the Main Phase (CR 316.3), not here.
     if (state_.player(player).skip_draw_phase) {
         RIFT_TRACE(events_, "DRAW PHASE: skipped (CR 444)");
-        emptyRunePools();
         runChain();
         return;
     }
@@ -1161,10 +1165,10 @@ void GameEngine::drawPhase() {
     // not play.
     drawCards(player, 1);
 
-    // Empty rune pools (CR 315.4.d)
-    emptyRunePools();
     // CR 334.2 / 335: what the draw triggered was pending while the phase's
     // tasks were done; it resolves before the Main Phase begins.
+    // Pools empty at the start of the Main Phase (CR 316.3), after those
+    // triggers have resolved.
     settleStagedAndChain();
 }
 
@@ -1352,6 +1356,10 @@ void GameEngine::mainPhase() {
 
     events_.emit(PhaseChangedEvent{old_phase, TurnPhase::MainPhase,
                                     state_.turn.turn_player});
+
+    // CR 316.2–316.3: at the start of the Main Phase, each player's Rune Pool
+    // empties. Unspent Energy and Power are lost.
+    emptyRunePools();
 
     mainPhaseLoop();
 }
@@ -2728,6 +2736,39 @@ bool GameEngine::payAndQueueAbility(const Intent& intent) {
         // State-aware reductions, Energy and Power (Bashful Bloom, Risen
         // Altar), clamped >= 0.
         act_cost = netActivationCost(*cost_card, player, source_id, idx, act_cost);
+        // "[Empower] costs ... cost [1] or [A] less" (Risen Altar): when the
+        // printed Empower cost has both Energy and Power, the player chooses
+        // which half is reduced. The Energy half is the default above; the
+        // Power half is taken when it is the only payable one, or when the
+        // player picks it.
+        const auto& printed_abs = cost_card->abilities();
+        if (idx >= 0 && idx < static_cast<int>(printed_abs.size()) &&
+            printed_abs[idx].is_empower &&
+            state_.getObject(source_id).empower_cost_reduction > 0 &&
+            printed_abs[idx].cost.energy > 0 && printed_abs[idx].cost.power > 0) {
+            const int red = state_.getObject(source_id).empower_cost_reduction;
+            ActivationCost energy_half = printed_abs[idx].cost;
+            energy_half.energy = std::max(0, energy_half.energy - red);
+            ActivationCost power_half = printed_abs[idx].cost;
+            power_half.power = std::max(0, power_half.power - red);
+            const SpendFor half_for = spendForObject(state_.getObject(source_id));
+            const Domain e_dom = energy_half.power_any_domain ? Domain::Count : energy_half.power_domain;
+            const Domain p_dom = power_half.power_any_domain ? Domain::Count : power_half.power_domain;
+            const bool energy_ok = effect_executor_->canPayWithAdds(
+                player, energy_half.energy, energy_half.power, resource::maskOf(e_dom), half_for);
+            const bool power_ok = effect_executor_->canPayWithAdds(
+                player, power_half.energy, power_half.power, resource::maskOf(p_dom), half_for);
+            bool take_power = power_ok && !energy_ok;
+            if (energy_ok && power_ok) {
+                Intent e; e.type = IntentType::MakeChoice; e.player = player;
+                e.chosen_value = 0; e.choice_label = "Empower cost [1] less";
+                Intent pw = e; pw.chosen_value = 1; pw.choice_label = "Empower cost [A] less";
+                const Intent picked = decideNow(player, {e, pw}, PromptKind::CostSplit, source_id,
+                                                "Risen Altar: [1] or [A] less");
+                take_power = picked.chosen_value == 1;
+            }
+            act_cost = take_power ? power_half : energy_half;
+        }
     }
     const SpendFor spend_for = spendForObject(state_.getObject(source_id));
     // Nothing is done unless everything can be paid: an activation whose cost
@@ -4147,6 +4188,7 @@ void GameEngine::finishPlaySpell(const Intent& intent, std::vector<GameObjectId>
     // Pay cost. A trash-replay grant overrides the printed cost (and its own
     // additional costs); otherwise the normal play_source-aware path runs.
     bool paid_via_grant = false;
+    int energy_actually_spent = -1;
     // [Repeat] (CR 820): decided, and each extra execution's choices made,
     // with the play's other choices — before any cost is paid (CR 355.1.a,
     // 820.2; testing phase U11) — and offered only if everything stays
@@ -4191,6 +4233,7 @@ void GameEngine::finishPlaySpell(const Intent& intent, std::vector<GameObjectId>
             throw std::logic_error("GameEngine::finishPlaySpell: the [Repeat] costs of " +
                                    card.name + " were offered as payable and could not be paid");
         cost_step_tranches_ = accepted_repeats.empty() ? nullptr : &plan.cost;
+        energy_actually_spent = grant_cost.energy;
         paid_via_grant = payTrashReplayGrant(intent.player, intent.card, cost_targets);
         cost_step_tranches_ = nullptr;
         repeat_energy_spent = plan.energy;
@@ -4298,6 +4341,7 @@ void GameEngine::finishPlaySpell(const Intent& intent, std::vector<GameObjectId>
         // The card's own cost, with the tranches' Energy and Power of its
         // Domains in the same payment (beginCostPayment reads them).
         cost_step_tranches_ = accepted_repeats.empty() ? nullptr : &plan.cost;
+        energy_actually_spent = netCardCost(intent.player, intent.card, total).first;
         payCardCost(intent.player, intent.card, total);
         cost_step_tranches_ = nullptr;
         repeat_energy_spent = plan.energy;
@@ -4315,9 +4359,15 @@ void GameEngine::finishPlaySpell(const Intent& intent, std::vector<GameObjectId>
 
     // Track play count
     ps.cards_played_this_turn++;
-    int energy_spent = 0;
-    if (card.card_def_id != kInvalidId) {
-        energy_spent = card_db_.get(card.card_def_id).energy_cost;
+    // "Spent" is the Energy actually paid, not the printed cost (CR 206 is
+    // about cost; these stamps are read by "spent [4] or more").
+    int energy_spent = energy_actually_spent;
+    if (energy_spent < 0) {
+        energy_spent = 0;
+        if (!paid_via_grant && card.card_def_id != kInvalidId)
+            energy_spent = netCardCost(intent.player, intent.card, {}).first;
+        else if (paid_via_grant && card.card_def_id != kInvalidId)
+            energy_spent = card_db_.get(card.card_def_id).energy_cost;
     }
     int total_energy_spent = energy_spent + repeat_energy_spent;
     // Snapshot on PlayerState so legend triggers can read it. Forgotten
@@ -4910,6 +4960,12 @@ void GameEngine::resolvePermanent(const ChainItem& item) {
         }
         // "Units you play this turn enter ready." (a resolved spell's effect)
         if (state_.player(item.controller).units_enter_ready_this_turn) enters_ready = true;
+        // "The next unit you play this turn enters ready" (Sun Disc): consumed
+        // by this play, whether or not the unit would have entered ready anyway.
+        if (card.isUnit() && state_.player(item.controller).next_unit_enters_ready) {
+            enters_ready = true;
+            state_.player(item.controller).next_unit_enters_ready = false;
+        }
         // A continuous effect of another unit on the board ("Other friendly
         // units enter ready." — its applyPassiveAura lists it as a source).
         if (state_.player(card.controller).otherUnitsEnterReady(card.id)) enters_ready = true;
@@ -7745,7 +7801,8 @@ void GameEngine::scoreConquer(PlayerId player, BattlefieldId bf,
         events_.emit(ScoreEvent{player, bf, ScoreMethod::Conquer, ps.score, previous_controller});
     }
 
-    checkWinCondition();
+    // CR 194.2, 323.1, 474: the win is declared in a cleanup, after the score
+    // abilities this event queued have been handled (CR 321, 473).
 }
 
 void GameEngine::scoreHold(PlayerId player, BattlefieldId bf) {
@@ -7792,7 +7849,9 @@ void GameEngine::scoreHold(PlayerId player, BattlefieldId bf) {
                      toString(bf) + " -> " + std::to_string(ps.score));
     events_.emit(ScoreEvent{player, bf, ScoreMethod::Hold, ps.score});
 
-    checkWinCondition();
+    // CR 194.2, 323.1, 474: the win is declared in a cleanup, after every
+    // controlled battlefield has been held (CR 315.2.b.2) and the score
+    // abilities have been handled (CR 321, 473).
 }
 
 bool GameEngine::isWinningPointAttempt(PlayerId player) const {
@@ -8674,7 +8733,13 @@ void GameEngine::cleanup() {
             throw std::logic_error("GameEngine::cleanup: the state still changed after " +
                                    std::to_string(kMaxCleanupPasses) +
                                    " consecutive Cleanups (CR 322)");
-        if (checkWinCondition()) return;
+        // CR 323.1 checks the win in a cleanup. CR 321 forbids a cleanup
+        // while a chain item is resolving, and a cleanup that runs while
+        // items are still pending must not end the game before those items
+        // — including the score abilities of the point just gained — are
+        // handled (CR 473). The win is declared on the cleanup that finds
+        // the chain empty.
+        if (!state_.chain.exists() && checkWinCondition()) return;
         uint64_t before = carried.has_value() ? *carried : checksum();
 #ifdef RIFTBOUND_CHECK_BOARD_INDEX
         const bool reduced_walk = piles_inert_;
@@ -9865,9 +9930,21 @@ bool GameEngine::canPayActivation(PlayerId player, const Card& cost_card, GameOb
                                   int index, const ActivationCost& printed) const {
     if (!state_.objectExists(source)) return false;
     const ActivationCost net = netActivationCost(cost_card, player, source, index, printed);
-    return canPayAdditionalCost(player, net.energy, net.power,
-        net.power_any_domain ? Domain::Count : net.power_domain,
-        spendForObject(state_.getObject(source)));
+    const SpendFor spend = spendForObject(state_.getObject(source));
+    if (canPayAdditionalCost(player, net.energy, net.power,
+                             net.power_any_domain ? Domain::Count : net.power_domain, spend))
+        return true;
+    // The Power half of "[1] or [A] less" may be payable when the Energy half is not.
+    const auto& abs = cost_card.abilities();
+    if (index < 0 || index >= static_cast<int>(abs.size()) || !abs[index].is_empower)
+        return false;
+    if (state_.getObject(source).empower_cost_reduction <= 0) return false;
+    if (printed.energy <= 0 || printed.power <= 0) return false;
+    ActivationCost power_half = printed;
+    power_half.power = std::max(0, power_half.power - state_.getObject(source).empower_cost_reduction);
+    return canPayAdditionalCost(player, power_half.energy, power_half.power,
+                                power_half.power_any_domain ? Domain::Count : power_half.power_domain,
+                                spend);
 }
 
 // Extra (energy, power) charge on top of — or instead of — a card's base cost:

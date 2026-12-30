@@ -66,9 +66,6 @@ public:
             hit.push_back(id);
         }
         for (auto id : hit) ctx.executor.dealDamage(id, dmg, ctx.source);
-        {   // the batch is for these kills only
-            ctx.executor.killLethallyDamagedTogether(hit);   // they die at the same time
-        }
         // Then move your unit there.
         ctx.executor.moveToBattlefield(mover, bf);
         RIFT_TRACE(ctx.events, "STORMBRINGER: dealt " + std::to_string(dmg) +

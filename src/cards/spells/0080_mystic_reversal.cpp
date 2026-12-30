@@ -42,9 +42,11 @@ public:
             break;
         }
         RIFT_TRACE(ctx.events, "MYSTIC REVERSAL: gained control of the chosen spell");
-        // "You may make new choices for it" (CR 750-755): its new controller
-        // re-chooses its targets (keeping one is choosing it again).
-        ctx.executor.makeNewChoices(*spell);
+        // "You may make new choices for it": declining keeps the original
+        // choices. A spell's "may" is made as it resolves (CR 355.12).
+        // At resolution: a spell's may (CR 355.12).
+        if (ctx.executor.confirmNow(ctx.controller, "Mystic Reversal: make new choices for the spell?"))
+            ctx.executor.makeNewChoices(*spell);
     }
 private:
     const CardDef def_ = [] {

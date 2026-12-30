@@ -57,30 +57,28 @@ public:
         // top), then the rest of the effect.
         auto finish = [&](GameObjectId top) {
             const int n = ri.resume_data[0];
-            GameObjectId recycled = kInvalidId;
+            std::vector<GameObjectId> recycled;
             std::vector<GameObjectId> kept;
             for (int i = 0; i < n; ++i) {
                 const GameObjectId cid = card_at(i);
                 if (!ctx.state.objectExists(cid)) continue;
                 if (ri.resume_data[3 + i] == 1) {
-                    deck::putOnBottom(ctx.state, ctx.controller, cid, deck::Place::Held,
-                                      knowledge::only(ctx.controller));
                     RIFT_TRACE_PRIVATE(ctx.events, ctx.controller,
                         "PREDICT: recycled " + ctx.state.getObject(cid).name);
-                    recycled = cid;
+                    recycled.push_back(cid);
                 } else {
                     kept.push_back(cid);
                 }
             }
+            // Two cards recycled together go to the bottom in a random order (CR 417.5).
+            if (!recycled.empty())
+                ctx.executor.recycleCards(ctx.controller, recycled, knowledge::only(ctx.controller));
             // The card that goes on top is put back last.
             for (bool last : {false, true})
                 for (auto cid : kept)
                     if ((cid == top) == last)
                         deck::putOnTop(ctx.state, ctx.controller, cid, deck::Place::Held,
                                        knowledge::only(ctx.controller));
-            // "When you recycle one or more cards to your Main Deck" (once).
-            if (recycled != kInvalidId)
-                ctx.events.emit(ObjectStateChangedEvent{recycled, "recycled_main"});
             ri.resume_point = kDone;
             ctx.executor.drawCards(ctx.controller, 1);
             gainXp(ctx, ctx.controller, 1);

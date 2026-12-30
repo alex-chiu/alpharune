@@ -179,6 +179,32 @@ inline bool legionActive(const GameState& state, PlayerId player) {
     return state.player(player).cards_played_this_turn >= 2;
 }
 
+/// A battlefield is in a showdown during a non-combat showdown, and during
+/// the Showdown Step of a combat (CR 308.1, 466.2). Combat sets
+/// combat_in_progress and combat_phase; it does not set showdown_in_progress.
+inline bool battlefieldInShowdown(const BattlefieldState& bf) {
+    return bf.showdown_in_progress ||
+           (bf.combat_in_progress && bf.combat_phase == CombatPhase::ShowdownStep);
+}
+
+/// "If this kills it": the death is a cleanup event (CR 142.4.a, 323.4), so
+/// the rider waits for that unit to die. Armed only when this damage left it
+/// with lethal damage, so a later death after it was healed does not pay the
+/// rider. Same death-watch shape as Deadly Flourish.
+inline void watchIfThisDamageKills(CardContext& ctx, GameObjectId victim) {
+    if (!ctx.state.objectExists(victim) || !ctx.state.objectExists(ctx.source)) return;
+    const auto& unit = ctx.state.getObject(victim);
+    if (!unit.location.has_value() || !unit.hasLethalDamage()) return;
+    DelayedAbility da;
+    da.source = ctx.source;
+    da.card_def_id = ctx.state.getObject(ctx.source).card_def_id;
+    da.controller = ctx.controller;
+    da.trigger = TriggerType::WhenIDie;
+    da.target_filter = victim;
+    da.expires_on_turn = ctx.state.turn.turn_number;
+    ctx.state.delayed_abilities.push_back(da);
+}
+
 // ── Battlefields and combat ──
 /// The battlefield whose card object is `card_object` (a battlefield card's
 /// own ctx.source, or a conquer / hold trigger's subject on a legend). A

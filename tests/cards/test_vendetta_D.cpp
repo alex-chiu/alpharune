@@ -149,7 +149,8 @@ TEST_F(VendettaD, Vendetta_RuthlessStrike_FiveWhenAdditionalCostPaid) {
     state.getObject(spell).card_counters[oac.paid_flag] = 1;
 
     resolve(kRuthlessStrike, P1, exec, spell);
-    EXPECT_EQ(state.getObject(at_bf).zone, ZoneType::Trash) << "5 damage kills a 4 [M] unit";
+    EXPECT_EQ(state.getObject(at_bf).damage_marked, 5) << "5 damage is lethal for a 4 [M] unit";
+    EXPECT_TRUE(state.getObject(at_bf).location.has_value());
     EXPECT_EQ(state.getObject(spell).card_counters.count(oac.paid_flag), 0u)
         << "the payment is consumed by this resolution";
 }
@@ -647,7 +648,8 @@ TEST_F(VendettaD, Vendetta_Rampage_UnitsDealMightToEachOther) {
     auto spell = addToHand(P1, kRampage);
 
     resolve(kRampage, P1, exec, spell);
-    EXPECT_EQ(state.getObject(mine).zone, ZoneType::Trash) << "took 4 at 3 [M]";
+    EXPECT_EQ(state.getObject(mine).damage_marked, 4) << "took 4 at 3 [M]";
+    EXPECT_TRUE(state.getObject(mine).location.has_value());
     EXPECT_EQ(state.getObject(theirs).damage_marked, 3);
     EXPECT_TRUE(state.getObject(theirs).location.has_value());
 }
@@ -669,7 +671,8 @@ TEST_F(VendettaD, Vendetta_Rampage_PaidAdditionalCostGivesPlusTwoFirst) {
     state.getObject(spell).card_counters[oac.paid_flag] = 1;
 
     resolve(kRampage, P1, exec, spell);
-    EXPECT_EQ(state.getObject(theirs).zone, ZoneType::Trash) << "took 5 at 4 [M]";
+    EXPECT_EQ(state.getObject(theirs).damage_marked, 5) << "took 5 at 4 [M]";
+    EXPECT_TRUE(state.getObject(theirs).location.has_value());
     EXPECT_TRUE(state.getObject(mine).location.has_value()) << "took 4 at 5 [M]";
     EXPECT_EQ(state.getObject(mine).damage_marked, 4);
     EXPECT_EQ(state.getObject(mine).temp_might_bonus, 2);

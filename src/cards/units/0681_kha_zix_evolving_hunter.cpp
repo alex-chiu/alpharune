@@ -57,9 +57,6 @@ public:
         if (!self.location.has_value()) return;   // "my Might": I must still be on the board
         int might = self.current_might;
         ctx.executor.dealDamage(tgt, might, ctx.source);
-        if (ctx.state.objectExists(tgt) && ctx.state.getObject(tgt).hasLethalDamage()) {
-            ctx.executor.killObject(tgt);
-        }
         RIFT_TRACE(ctx.events, "KHA'ZIX: spent 3 XP, dealt " + std::to_string(might));
     }
 private:

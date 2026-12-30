@@ -18,9 +18,6 @@ public:
     void onResolve(CardContext& ctx, const std::vector<GameObjectId>& targets) override {
         if (!targets.empty()) {
             ctx.executor.dealDamage(targets[0], 5, ctx.source);
-            const auto& unit = ctx.state.getObject(targets[0]);
-            if (unit.location.has_value() && unit.hasLethalDamage())
-                ctx.executor.killObject(targets[0]);
         }
     }
     TargetRequirements getTargetRequirements() const override {

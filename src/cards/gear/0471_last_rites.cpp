@@ -32,7 +32,7 @@ public:
     bool payEquipExtraCost(CardContext& ctx, GameObjectId) override {
         auto& ps = ctx.state.player(ctx.controller);
         if (ps.trash.size() < 2) return false;
-        GameObjectId last_recycled = kInvalidId;
+        std::vector<GameObjectId> recycled;
         for (int i = 0; i < 2; ++i) {
             std::vector<GameObjectId> in_trash(ps.trash.begin(), ps.trash.end());
             const GameObjectId card_id = ctx.executor.chooseObjectNow(ctx.controller, in_trash);
@@ -40,13 +40,12 @@ public:
             ps.trash.erase(std::remove(ps.trash.begin(), ps.trash.end(), card_id), ps.trash.end());
             RIFT_TRACE(ctx.events, "  EQUIP_COST: recycled " +
                                  ctx.state.getObject(card_id).name + " from trash");
-            deck::putOnBottom(ctx.state, ctx.controller, card_id, deck::Place::Public);
-            last_recycled = card_id;
+            recycled.push_back(card_id);
         }
-        // "When you recycle one or more cards to your Main Deck" (once).
-        if (last_recycled != kInvalidId)
-            ctx.events.emit(ObjectStateChangedEvent{last_recycled, "recycled_main"});
-        return true;
+        // Two cards recycled together go to the bottom in a random order (CR 417.5).
+        if (!recycled.empty())
+            ctx.executor.recycleCards(ctx.controller, recycled);
+        return recycled.size() == 2;
     }
 
     // Equipped: "When I conquer or hold, you may play a unit from your trash.

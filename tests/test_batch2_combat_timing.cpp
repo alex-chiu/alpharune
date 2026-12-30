@@ -794,8 +794,8 @@ TEST_F(Batch2Combat, D72_AHoldThatWinsTheGameEndsTheStep) {
     withEngine([&](GameEngine& e) { e.testHook_scoringStep(); });
     EXPECT_TRUE(state.game_over);
     EXPECT_EQ(state.winner, P1);
-    EXPECT_EQ(state.player(P1).score, state.effectiveVictoryScore())
-        << "the game is over at the winning point; the second hold is not scored";
+    EXPECT_EQ(state.player(P1).score, state.effectiveVictoryScore() + 1)
+        << "CR 315.2.b.2: every controlled battlefield is held before the win";
 }
 
 // ═══ B4: a combat begins only with nothing pending ══════════════════════════

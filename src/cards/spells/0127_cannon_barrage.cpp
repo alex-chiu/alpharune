@@ -27,9 +27,6 @@ public:
         }
         for (auto id : to_damage)
             ctx.executor.dealDamage(id, 2, ctx.source);
-        {   // the batch is for these kills only
-            ctx.executor.killLethallyDamagedTogether(to_damage);   // they die at the same time
-        }
     }
 private:
     const CardDef def_ = [] {

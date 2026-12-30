@@ -24,19 +24,27 @@ public:
             break;
         }
         if (self_id == kInvalidId) return;
-        // Collect this controller's defenders.
-        std::vector<GameObjectId> defenders;
+        // "While a friendly unit defends alone": a defender with no other
+        // friendly unit at the same location (CR 740.2.a).
         for (auto& [uid, u] : state.objects.onBoard()) {
             if (!u.isUnit() || u.controller != controller) continue;
             if (u.combat_designation != CombatDesignation::Defender) continue;
-            defenders.push_back(uid);
+            auto bf = u.battlefieldId();
+            if (!bf) continue;
+            bool alone = true;
+            for (auto& [oid, o] : state.objects.onBoard()) {
+                if (oid == uid) continue;
+                if (!o.isUnit() || o.controller != controller) continue;
+                if (o.battlefieldId() != bf) continue;
+                alone = false;
+                break;
+            }
+            if (!alone) continue;
+            GameObject::AuraEffect ae;
+            ae.source = self_id;
+            ae.might_bonus = 2;
+            u.aura_effects.push_back(ae);
         }
-        if (defenders.size() != 1) return;  // "defends alone"
-        auto& lone = state.getObject(defenders.front());
-        GameObject::AuraEffect ae;
-        ae.source = self_id;
-        ae.might_bonus = 2;
-        lone.aura_effects.push_back(ae);
     }
 private:
     const CardDef def_ = [] {

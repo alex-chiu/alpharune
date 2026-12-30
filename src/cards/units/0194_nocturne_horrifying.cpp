@@ -73,6 +73,7 @@ private:
         d.power_cost = 1;
         d.might = 4;
         d.rarity = Rarity::Rare;
+        d.banned = true;  // constructed ban list, 2026-11-23
         d.keywords.set(Keyword::Ganking);
         d.ability_text = R"RB([Ganking] (I can move from battlefield to battlefield.)
 As you look at or reveal me from the top of your deck, you may banish me. If you do, you may play me for [A].)RB";

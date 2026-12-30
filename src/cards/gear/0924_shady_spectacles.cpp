@@ -35,13 +35,79 @@ public:
     // card_counters["__spectacles_bearer"] (id + 1). onUnattached restores the
     // bearer when the last such copy comes off — which also covers plain
     // tokens, whose invalid card_def_id is put back (audit item 4).
-    // With two Shady Spectacles on one unit, taking one off leaves the unit as
-    // the copy most recently applied (copy timestamps are not modelled).
+    // Each gear remembers the printed identity it copied. Taking one of two
+    // off restores the remaining gear's copy; taking the last restores the
+    // original.
     //
     // Equip resolves outside the chain, so the unit to copy is chosen with a
     // direct agent decision (EffectExecutor::chooseObjectNow).
     static constexpr const char* kCopies = "__spectacles_copies";
     static constexpr const char* kBearer = "__spectacles_bearer";
+    static constexpr const char* kCopied = "__spectacles_copied";
+    static constexpr const char* kSeq = "__spectacles_seq";
+
+    static void saveCopied(GameObject& gear, const GameObject& src) {
+        gear.card_counters["__spectacles_snap_def"] = static_cast<int>(src.card_def_id.raw());
+        gear.card_counters["__spectacles_snap_might"] = src.base_might;
+        gear.card_counters["__spectacles_snap_kw"] =
+            static_cast<int>(src.keywords.bits & ~src.temp_keywords.bits);
+        gear.card_counters["__spectacles_snap_super"] = static_cast<int>(src.super_type);
+        gear.card_counters["__spectacles_snap_type"] = static_cast<int>(src.card_type);
+        gear.card_counters["__spectacles_snap_assault"] = src.assault_value;
+        gear.card_counters["__spectacles_snap_shield"] = src.shield_value;
+        gear.card_counters["__spectacles_snap_deflect"] = src.deflect_value;
+        gear.string_state["__spectacles_snap_name"] = src.name;
+        std::string tags;
+        for (size_t i = 0; i < src.tags.size(); ++i) {
+            if (i) tags += '\x1f';
+            tags += src.tags[i];
+        }
+        gear.string_state["__spectacles_snap_tags"] = tags;
+        gear.card_counters["__spectacles_snap_ntags"] = static_cast<int>(src.tags.size());
+        std::string doms;
+        for (auto d : src.domains) doms += static_cast<char>('a' + static_cast<int>(d));
+        gear.string_state["__spectacles_snap_domains"] = doms;
+        gear.card_counters[kCopied] = 1;
+    }
+    static void applySaved(GameObject& u, const GameObject& gear) {
+        u.card_def_id = CardDefId::fromRaw(gear.card_counters.at("__spectacles_snap_def"));
+        u.base_might = gear.card_counters.at("__spectacles_snap_might");
+        u.keywords.bits = static_cast<uint32_t>(gear.card_counters.at("__spectacles_snap_kw")) |
+                          u.temp_keywords.bits;
+        u.super_type = static_cast<SuperType>(gear.card_counters.at("__spectacles_snap_super"));
+        u.card_type = static_cast<CardType>(gear.card_counters.at("__spectacles_snap_type"));
+        u.assault_value = gear.card_counters.at("__spectacles_snap_assault");
+        u.shield_value = gear.card_counters.at("__spectacles_snap_shield");
+        u.deflect_value = gear.card_counters.at("__spectacles_snap_deflect");
+        u.name = gear.string_state.at("__spectacles_snap_name");
+        u.tags.clear();
+        if (gear.card_counters.at("__spectacles_snap_ntags") > 0) {
+            const std::string& tags = gear.string_state.at("__spectacles_snap_tags");
+            size_t start = 0;
+            while (true) {
+                size_t end = tags.find('\x1f', start);
+                u.tags.push_back(tags.substr(start, end == std::string::npos
+                                                        ? std::string::npos : end - start));
+                if (end == std::string::npos) break;
+                start = end + 1;
+            }
+        }
+        u.domains.clear();
+        for (char c : gear.string_state.at("__spectacles_snap_domains"))
+            u.domains.push_back(static_cast<Domain>(c - 'a'));
+        u.recomputeMight();
+    }
+    static void clearSaved(GameObject& gear) {
+        for (const char* k : {"__spectacles_snap_def", "__spectacles_snap_might",
+                              "__spectacles_snap_kw", "__spectacles_snap_super",
+                              "__spectacles_snap_type", "__spectacles_snap_assault",
+                              "__spectacles_snap_shield", "__spectacles_snap_deflect",
+                              "__spectacles_snap_ntags", kCopied, kSeq})
+            gear.card_counters.erase(k);
+        for (const char* k : {"__spectacles_snap_name", "__spectacles_snap_tags",
+                              "__spectacles_snap_domains"})
+            gear.string_state.erase(k);
+    }
 
     static void remember(GameObject& u) {
         u.card_counters["__spectacles_def"] = static_cast<int>(u.card_def_id.raw());
@@ -108,15 +174,39 @@ public:
         auto it = gear.card_counters.find(kBearer);
         if (it == gear.card_counters.end() || it->second != static_cast<int>(unit.raw()) + 1) return;
         gear.card_counters.erase(it);
+        clearSaved(gear);
         if (!ctx.state.objectExists(unit)) return;
         auto& u = ctx.state.getObject(unit);
         auto n = u.card_counters.find(kCopies);
         if (n == u.card_counters.end() || n->second <= 0) return;
-        if (--n->second > 0) return;          // another Spectacles copy is still on it
-        u.card_counters.erase(n);
+        --n->second;
+        if (n->second <= 0) {
+            u.card_counters.erase(n);
+            restore(u);
+            RIFT_TRACE(ctx.events, "SHADY SPECTACLES: came off " + u.name +
+                                " -> it is itself again");
+            return;
+        }
+        // Another Spectacles is still attached: show the copy of the one
+        // attached most recently among those that remain.
         restore(u);
-        RIFT_TRACE(ctx.events, "SHADY SPECTACLES: came off " + u.name +
-                            " -> it is itself again");
+        GameObjectId keep = kInvalidId;
+        int best = -1;
+        for (auto gid : u.attachments) {
+            if (!ctx.state.objectExists(gid)) continue;
+            const auto& other = ctx.state.getObject(gid);
+            if (other.card_def_id != CardDefId{924}) continue;
+            auto copied = other.card_counters.find(kCopied);
+            if (copied == other.card_counters.end()) continue;
+            const int seq = other.card_counters.count(kSeq) ? other.card_counters.at(kSeq) : 0;
+            if (seq >= best) { best = seq; keep = gid; }
+        }
+        if (keep != kInvalidId) {
+            remember(u);
+            u.card_counters[kCopies] = n->second;
+            applySaved(u, ctx.state.getObject(keep));
+            RIFT_TRACE(ctx.events, "SHADY SPECTACLES: came off -> the remaining copy stays");
+        }
     }
     void onUnattached(CardContext& ctx, GameObjectId unit) override {
         endCopy(ctx, ctx.source, unit);
@@ -147,9 +237,14 @@ public:
             : ctx.executor.chooseObjectNow(ctx.controller, others);
         if (chosen != kInvalidId && ctx.state.objectExists(chosen)) {
             auto& u = ctx.state.getObject(unit);
-            if (u.card_counters[kCopies]++ == 0) remember(u);
-            ctx.state.getObject(ctx.source).card_counters[kBearer] =
-                static_cast<int>(unit.raw()) + 1;
+            const int copies = u.card_counters[kCopies];
+            if (copies == 0) remember(u);
+            u.card_counters[kCopies] = copies + 1;
+            auto& gear = ctx.state.getObject(ctx.source);
+            gear.card_counters[kBearer] = static_cast<int>(unit.raw()) + 1;
+            const int seq = u.card_counters["__spectacles_next_seq"]++;
+            gear.card_counters[kSeq] = seq;
+            saveCopied(gear, ctx.state.getObject(chosen));
             ctx.executor.copyUnit(unit, chosen);
         }
     }

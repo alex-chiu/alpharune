@@ -25,14 +25,13 @@ public:
                 return true;
         return false;
     }
-    // An "if" in the trigger: checked when it would trigger and again as it
-    // resolves.
+    // An "if" immediately after the trigger is judged when the event happens,
+    // not again as the ability resolves (CR 383.2.a.1).
     bool triggerCondition(const GameState& state, GameObjectId /*source*/, PlayerId controller,
                           TriggerType /*trigger*/, GameObjectId /*subject*/) const override {
         return controlsFacedownCard(state, controller);
     }
     void onTrigger(CardContext& ctx, const std::vector<GameObjectId>& /*targets*/) override {
-        if (!controlsFacedownCard(ctx.state, ctx.controller)) return;
         ctx.executor.drawCards(ctx.controller, 1);
         RIFT_TRACE(ctx.events, "MUSHROOM POUCH: facedown card present -> draw 1");
     }

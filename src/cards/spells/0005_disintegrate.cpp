@@ -3,6 +3,7 @@
 #include "core/game_state.h"
 #include "core/events.h"
 #include "engine/effect_executor.h"
+#include "cards/card_helpers.h"
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -14,18 +15,19 @@ namespace {
 class Disintegrate : public SpellCard {
 public:
     const CardDef& def() const override { return def_; }
+    // The death watch fires this onTrigger. The spell itself does not listen
+    // for deaths: triggerType stays None.
+    void onTrigger(CardContext& ctx, const std::vector<GameObjectId>&) override {
+        if (ctx.firing_trigger != TriggerType::WhenIDie) return;
+        // "If this kills it, do this: draw 1." — a reflexive trigger (CR 388).
+        ctx.executor.queueReflexiveTrigger(ctx.source, ctx.controller, 0);
+    }
     void onResolve(CardContext& ctx, const std::vector<GameObjectId>& targets) override {
         if (targets.empty()) return;
         ctx.executor.dealDamage(targets[0], 3, ctx.source);
-        bool killed = false;
-        if (ctx.state.objectExists(targets[0]) &&
-            ctx.state.getObject(targets[0]).hasLethalDamage()) {
-            ctx.executor.killObject(targets[0]);
-            killed = true;
-        }
-        // "If this kills it, do this: draw 1." — a reflexive trigger (CR
-        // 388): on a kill it goes on the chain as an item of its own.
-        if (killed) ctx.executor.queueReflexiveTrigger(ctx.source, ctx.controller, 0);
+        // Lethal damage kills in the following cleanup (CR 142.4.a, 323.4).
+        // The draw waits for that death.
+        watchIfThisDamageKills(ctx, targets[0]);
     }
     bool hasReflexiveTrigger() const override { return true; }
     void onReflexiveTrigger(CardContext& ctx, int /*index*/,
