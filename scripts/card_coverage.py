@@ -24,14 +24,25 @@ from collections import Counter
 ROOT = Path(__file__).resolve().parent.parent
 CARDS = ROOT / "src/cards"
 
-# Overrides that, by themselves, implement a card's ability.
+# Overrides that, by themselves, implement a card's ability. A card whose
+# whole effect is one of these hooks is implemented even when it has no
+# onResolve / onTrigger / onActivate body.
 EFFECT = ["onResolve(", "onTrigger(", "onActivate(", "onEquip(", "applyPassiveAura(",
           "onDeath(", "onCounter(", "onPlay(", "applyReplacement(",
           "entersReadyOnPlay(", "selfCostReduction(", "activationCostReduction(",
           "minTurnToScore(", "canBeChosenByEnemy(", "playableAsReactionToAttack(",
           "requiresLegion(", "restrictsPlayLocations(", "getPlayLocations(",
           "ambushToEnemyBattlefields(", "suppressesTemporaryTriggersHere(",
-          "alternativePlayCost(", "optionalAdditionalCost("]
+          "alternativePlayCost(", "optionalAdditionalCost(",
+          "victoryScoreModifier(", "blocksMoveToBase(", "blocksUnitPlay(",
+          "copiesBearerText(", "onEquipped(", "onEquippedTrigger(", "onUnattached(",
+          "hasEquipAbility(", "equipCost(", "canPayEquipExtraCost(", "payEquipExtraCost(",
+          "additionalPlayCost(", "payAdditionalPlayCost(", "extraPlayLocations(",
+          "replacesBeingSeenOnTop(", "seenOnTopOfDeck(",
+          "hasMightDependentAura(", "applyMightDependentAura(",
+          "grantsAccelerateTo(", "trashPlayCost(", "canBePlayed(",
+          "empowerSpec(", "replaceHostileEffect(", "flowCost(",
+          "asYouPlayChoices(", "ignoresDeflect("]
 # A card whose entire effect is realized by the engine (ability_text substring
 # matching / a keyword) carries no card code. Such files mark themselves with a
 # `// COVERAGE-OK:` comment (citing the engine path) so the structural classifier

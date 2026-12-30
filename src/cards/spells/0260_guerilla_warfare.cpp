@@ -16,7 +16,7 @@ class GuerillaWarfare : public SpellCard {
 public:
     const CardDef& def() const override { return def_; }
     // "Return up to two cards with [Hidden] from your trash to your hand. You
-    //  can hide cards ignoring costs this turn."
+    //  can hide ignoring costs this turn."
     // The cards are targets (the trash is public, CR 355.10.a.1), up to two,
     // zero allowed (CR 355.13), chosen as the spell is played (CR 355.5;
     // testing phase D67).
@@ -71,7 +71,7 @@ private:
         d.energy_cost = 2;
         d.power_cost = 1;
         d.rarity = Rarity::Epic;
-        d.ability_text = R"RB(Return up to two cards with [Hidden] from your trash to your hand. You can hide cards ignoring costs this turn.)RB";
+        d.ability_text = R"RB(Return up to two cards with [Hidden] from your trash to your hand. You can hide ignoring costs this turn.)RB";
         d.image_url = R"RB(https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/3a1f70e49f1fdbac907a3395f517e96717e8afea-744x1039.png)RB";
         return d;
     }();
