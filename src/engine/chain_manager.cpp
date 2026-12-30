@@ -300,7 +300,8 @@ void ChainManager::stepFinalize(
     // Choices made at finalization (targets, "may", costs; see
     // setFinalizeChoices). The callback may put triggered abilities on the
     // chain, so the item is found again afterwards.
-    if (finalize_choices_ && !state_.chain.items[i].is_permanent)
+    // Permanents finalize too: [Show Off] is decided then (CR 832.1.c.2).
+    if (finalize_choices_)
         finalize_choices_(state_.chain.items[i]);
     bool found = false;
     for (size_t k = 0; k < state_.chain.items.size(); ++k)

@@ -46,6 +46,9 @@ std::string StateRenderer::keywordAbbrev(const GameObject& obj) const {
     add(Keyword::Assault, "Asl", obj.assault_value);
     add(Keyword::Shield, "Shd", obj.shield_value);
     add(Keyword::Deflect, "Dfl", obj.deflect_value);
+    add(Keyword::Disarm, "Dsm", obj.disarm_value);
+    add(Keyword::Deploy, "Dep");
+    add(Keyword::ShowOff, "Shw");
     add(Keyword::Ganking, "Gnk");
     add(Keyword::Tank, "Tnk");
     add(Keyword::Accelerate, "Acc");

@@ -47,6 +47,7 @@ const char* toString(PromptKind kind) {
         case PromptKind::DeckOrder:        return "deck order";
         case PromptKind::Value:            return "value";
         case PromptKind::NameACard:        return "name a card";
+        case PromptKind::ShowOff:          return "show off";
         case PromptKind::Count:            break;
     }
     return "?";

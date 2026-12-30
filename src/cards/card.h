@@ -166,6 +166,29 @@ public:
     int empowerAbilityIndex() const;
     /// How many Empowered statuses this object may hold (Kayle, Justified: 3).
     virtual int maxEmpower() const { return 1; }
+
+    // ── Show Off (Radiance, CR 832) ──
+    /// How many separate [Show Off] instances this card has for one play.
+    /// The printed keyword is one; a grant from another source is another
+    /// (832.2). Default: 1 if the printed card has the keyword, else 0.
+    virtual int showOffInstances() const {
+        return def().keywords.has(Keyword::ShowOff) ? 1 : 0;
+    }
+    /// How many objects instance `instance` shows. Default 1.
+    virtual int showOffNeed(int /*instance*/) const { return 1; }
+    /// Whether `object` may be part of instance `instance`'s set.
+    /// `from_hand` is true when the object is a card in the controller's hand.
+    /// A facedown card is never offered, whatever this returns.
+    virtual bool showOffMatches(const GameState& /*state*/, PlayerId /*controller*/,
+                                GameObjectId /*object*/, int /*instance*/,
+                                bool /*from_hand*/) const {
+        return false;
+    }
+    /// Whether a completed set satisfies the instance. Default: the right
+    /// count, and every object matches on its own.
+    virtual bool showOffSetLegal(const GameState& state, PlayerId controller,
+                                 const std::vector<GameObjectId>& shown,
+                                 int instance) const;
     /// "I can have any number of buffs" (CR 427.1.b.2): lifts the one-Buff
     /// limit EffectExecutor::buffUnit otherwise enforces (CR 427.1.b / 702.3).
     virtual bool canHaveAnyNumberOfBuffs() const { return false; }

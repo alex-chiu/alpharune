@@ -1312,6 +1312,11 @@ void EffectExecutor::giveTemporaryKeyword(GameObjectId target,
     // Kept apart from the printed deflect_value (deflectCostFor adds the two);
     // two grants in one turn add up.
     else if (kw == Keyword::Deflect) obj.temp_deflect_value += value;
+    else if (kw == Keyword::Disarm) {
+        const int add = value > 0 ? value : 1;
+        obj.disarm_value += add;
+        obj.temp_disarm_value += add;
+    }
     obj.recomputeMight();
     // Not "buffed": a keyword given this turn is not a Buff counter (CR 427.1).
     events_.emit(ObjectStateChangedEvent{target, "keyword_granted"});
@@ -1623,6 +1628,8 @@ bool EffectExecutor::attachGear(GameObjectId gear_id, GameObjectId unit_id) {
     // Both ends are on the board (CR 716): a unit that died or was returned
     // to hand in response cannot be equipped, and a gear that left cannot attach.
     if (!state_.getObject(gear_id).isGear() || !onBoard(state_.getObject(gear_id))) return false;
+    // Units cannot be attached to other game objects (CR 143.5, 718.6).
+    if (state_.getObject(gear_id).isUnit()) return false;
     if (!state_.getObject(unit_id).isUnit() || !onBoard(state_.getObject(unit_id))) return false;
     if (state_.getObject(gear_id).attached_to == std::optional<GameObjectId>{unit_id}) return true;
     // CR 718.5.d: attached to one card at a time — it comes off the old one.
@@ -2344,6 +2351,7 @@ void EffectExecutor::copyUnit(GameObjectId token_id, GameObjectId source_id) {
         token.assault_value = def.assault_value;
         token.shield_value = def.shield_value;
         token.deflect_value = def.deflect_value;
+        token.disarm_value = def.disarm_value;
         // The copy has the copied supertype (a copy of a Champion is a
         // Champion); whether it is a token is intrinsic and unchanged.
         token.super_type = def.super_type == SuperType::Token ? SuperType::None
@@ -2362,7 +2370,11 @@ void EffectExecutor::copyUnit(GameObjectId token_id, GameObjectId source_id) {
         token.assault_value = src.assault_value;
         token.shield_value = src.shield_value;
         token.deflect_value = src.deflect_value;
+        token.disarm_value = src.disarm_value;
     }
+
+    // A unit cannot stay attached (CR 718.6).
+    if (token.isUnit() && token.attached_to.has_value()) unattachGear(token_id);
 
     // Keep token's own: owner, controller, location, zone, super_type (stays Token)
     // Reset computed values — aura recalculation will rebuild them
@@ -2386,6 +2398,18 @@ GameObjectId EffectExecutor::createToken(PlayerId controller, CardType type,
                                           CardDefId token_card, bool enters_exhausted) {
     if (token_depth_ == 0) last_tokens_.clear();
     const bool asked_enter_ready = enter_ready;
+    // Deploy gear is created only at a battlefield; other gear only in base
+    // (CR 149.2, 830.1.b). A gear token asked for the wrong place is not created.
+    if (type == CardType::Gear) {
+        GameObject probe;
+        probe.controller = controller;
+        probe.keywords = keywords;
+        if (token_card != kInvalidId) {
+            const auto& def = card_db_.get(token_card);
+            probe.keywords = def.keywords;
+        }
+        if (!gearMayBePlayedTo(controller, probe, location)) return kInvalidId;
+    }
     auto id = state_.createObject();
     last_tokens_.push_back(id);
     auto& obj = state_.getObject(id);
@@ -3118,6 +3142,19 @@ bool EffectExecutor::canPlayPayingCost(PlayerId player, GameObjectId card,
     return can_afford_(player, card);
 }
 
+bool EffectExecutor::gearMayBePlayedTo(PlayerId player, const GameObject& gear,
+                                       const LocationId& where) const {
+    if (gear.hasKeyword(Keyword::Deploy)) {
+        const auto* bf = std::get_if<BattlefieldLocation>(&where);
+        if (!bf) return false;
+        for (const auto& slot : state_.battlefields)
+            if (slot.id == bf->id) return true;
+        return false;
+    }
+    const auto* base = std::get_if<BaseLocation>(&where);
+    return base && base->player == player;
+}
+
 bool EffectExecutor::unitMayBePlayedTo(PlayerId player, const LocationId& where) const {
     if (const auto* base = std::get_if<BaseLocation>(&where)) return base->player == player;
     if (player == PlayerId::None || state_.player(player).units_play_base_only) return false;
@@ -3135,6 +3172,10 @@ bool EffectExecutor::playPayingCost(PlayerId player, GameObjectId card,
     if (state_.getObject(card).isUnit() && location.has_value() &&
         !unitMayBePlayedTo(player, *location))
         return false;
+    if (state_.getObject(card).isGear()) {
+        const LocationId where = location.value_or(LocationId{BaseLocation{player}});
+        if (!gearMayBePlayedTo(player, state_.getObject(card), where)) return false;
+    }
     // A new play: what an earlier play of this card paid is forgotten here,
     // as it begins (Card::forgetPlayPayments) — not after this play's own
     // additional cost has set its flags (testing phase K1).
@@ -3167,6 +3208,10 @@ bool EffectExecutor::playIgnoringCost(PlayerId player, GameObjectId card,
     if (state_.getObject(card).isUnit() && location.has_value() &&
         !unitMayBePlayedTo(player, *location))
         return playIgnoringCostDecided(player, card, location, -1);   // not played
+    if (state_.getObject(card).isGear()) {
+        const LocationId where = location.value_or(LocationId{BaseLocation{player}});
+        if (!gearMayBePlayedTo(player, state_.getObject(card), where)) return false;
+    }
     // A new play, and nothing is paid for it: what an earlier play of this
     // card paid is forgotten (Card::forgetPlayPayments).
     Card::forgetPlayPayments(state_, cardFor(state_.getObject(card).card_def_id), player, card);
@@ -3189,6 +3234,13 @@ bool EffectExecutor::playIgnoringCostDecided(PlayerId player, GameObjectId card,
         RIFT_TRACE(events_, "PLAY_BLOCKED: " + obj.name + " (id=" + toString(card) +
                          ") can't be played there — it is not played");
         return false;
+    }
+    if (obj.isGear()) {
+        const LocationId where = location.value_or(LocationId{BaseLocation{player}});
+        if (!gearMayBePlayedTo(player, obj, where)) {
+            RIFT_TRACE(events_, "PLAY_BLOCKED: " + obj.name + " can't be played there");
+            return false;
+        }
     }
     // [Accelerate] (CR 805.1.b): "As you play me, you may pay [1][C] ...". A
     // play "ignoring its cost" may still pay it (CR 356.1.b.3, the Legion

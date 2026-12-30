@@ -710,6 +710,11 @@ public:
     /// location replaces ("to the same location", "to any battlefield");
     /// card_helpers.h playLocations is the list for an effect that names none.
     bool unitMayBePlayedTo(PlayerId player, const LocationId& where) const;
+    /// Gear without [Deploy] only to `player`'s base (CR 149.2). The gear's
+    /// current controller is not the test: an effect that plays another
+    /// player's gear (Blind Fury) plays it under `player`.
+    /// Gear with [Deploy] only to a battlefield (CR 830.1.b), any battlefield.
+    bool gearMayBePlayedTo(PlayerId player, const GameObject& gear, const LocationId& where) const;
 
     using EffectPlayCost = ::riftbound::EffectPlayCost;
     /// Whether `player` could pay for `card` under `cost` right now.

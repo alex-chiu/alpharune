@@ -335,6 +335,9 @@ public:
     // Card::canActivateAbility / canActivateAbilityAt first — an activation
     // "from" a trash, a hand, or of another player's card does nothing.
     void testHook_executeIntent(const Intent& i) { executeIntent(i); }
+    std::vector<Intent> testHook_mainPhaseActions(PlayerId player) const {
+        return generateMainPhaseActions(player);
+    }
     // Exactly ONE aura pass (cleanup repeats it until the state settles).
     void testHook_recalculateAuras() { recalculateAuras(); }
     // The top-level main-phase decision, asked of `p`'s agent.
@@ -1187,6 +1190,10 @@ private:
     std::optional<ChainItem> prefinalized_spell_;
     /// "You may make new choices for it" (CR 750-755).
     void makeNewChoicesFor(ChainItemId item_id);
+    /// [Show Off] for this play (CR 832). Asked while the chain item is
+    /// finalized: a spell before its cost, a permanent as its play item is
+    /// finalized. Results are stored on the source object for linked text.
+    void performShowOff(PlayerId player, GameObjectId source);
 
     // ── [Repeat] (CR 820) ── A Repeat cost is an Optional Additional Cost
     // decided in the Make Relevant Choices step with the play's other choices

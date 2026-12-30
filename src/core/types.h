@@ -217,7 +217,10 @@ enum class Keyword : uint32_t {
     Weaponmaster = 22,
     Empower      = 23,  // Vendetta: activated "[Cost]: Empower this" (CR 827)
     Flow         = 24,  // Vendetta: spell may be played from trash for its Flow cost, then banished
-    Count        = 25,
+    Deploy       = 25,  // Radiance: gear played or created only to a battlefield (CR 830)
+    Disarm       = 26,  // Radiance: attack trigger, -X Might to an enemy unit here (CR 831)
+    ShowOff      = 27,  // Radiance: as you play, you may show matching objects (CR 832)
+    Count        = 28,
 };
 
 // Fixed-size keyword bitset

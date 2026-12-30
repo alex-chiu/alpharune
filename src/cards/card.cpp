@@ -110,6 +110,18 @@ void Card::forgetPlayPayments(GameState& state, const Card* card, PlayerId playe
     // executePlayFromHidden stamps it right after this): a card returned and
     // played again the same turn is not bound to that battlefield (CR
     // 811.1.d) and is not "played from face down".
+    // Show Off results belong to one play (CR 832). A later play asks again.
+    counters.erase("__show_off_instances");
+    for (int i = 0; i < 4; ++i) {
+        const std::string p = "__show_off_" + std::to_string(i);
+        counters.erase(p + "_did");
+        counters.erase(p + "_n");
+        for (int k = 0; k < 8; ++k) {
+            counters.erase(p + "_might_" + std::to_string(k));
+            counters.erase(p + "_energy_" + std::to_string(k));
+            counters.erase(p + "_power_" + std::to_string(k));
+        }
+    }
     counters.erase("__played_from_facedown");
     counters.erase("__facedown_play_bf");
     counters.erase("__facedown_play_turn");
@@ -1472,6 +1484,18 @@ std::vector<ActivatedAbility> Card::activatedAbilities() const {
     } };
     appendEmpowerAbilities(out);
     return out;
+}
+
+bool Card::showOffSetLegal(const GameState& state, PlayerId controller,
+                           const std::vector<GameObjectId>& shown, int instance) const {
+    if (static_cast<int>(shown.size()) != showOffNeed(instance)) return false;
+    for (auto id : shown) {
+        if (!state.objectExists(id)) return false;
+        const auto& obj = state.getObject(id);
+        const bool from_hand = obj.zone == ZoneType::Hand;
+        if (!showOffMatches(state, controller, id, instance, from_hand)) return false;
+    }
+    return true;
 }
 
 } // namespace riftbound
