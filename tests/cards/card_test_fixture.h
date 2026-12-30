@@ -502,6 +502,7 @@ protected:
         obj.assault_value = def.assault_value;
         obj.shield_value = def.shield_value;
         obj.deflect_value = def.deflect_value;
+        obj.disarm_value = def.disarm_value;
         obj.might_bonus = def.might_bonus;
     }
 

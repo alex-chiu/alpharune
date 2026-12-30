@@ -75,6 +75,7 @@ enum class PromptKind : uint8_t {
     DeckOrder,         // which looked-at card goes on top
     Value,             // a number or a named option the effect asks for
     NameACard,         // name a card (Intent::chosen_card_def)
+    ShowOff,           // [Show Off]: decline, or pick an object to show
 
     Count
 };

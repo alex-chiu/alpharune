@@ -128,6 +128,7 @@ void dumpRegistry(const CardDB& db, const std::string& path) {
         Keyword::Level, Keyword::Predict, Keyword::QuickDraw, Keyword::Reaction,
         Keyword::Repeat, Keyword::Shield, Keyword::Tank, Keyword::Temporary,
         Keyword::Unique, Keyword::Vision, Keyword::Weaponmaster,
+        Keyword::Deploy, Keyword::Disarm, Keyword::ShowOff,
     };
 
     // Sort by card_id for stable, diff-friendly output.
@@ -168,6 +169,7 @@ void dumpRegistry(const CardDB& db, const std::string& path) {
                 {"assault_value", d.assault_value},
                 {"shield_value", d.shield_value},
                 {"deflect_value", d.deflect_value},
+                {"disarm_value", d.disarm_value},
                 {"keywords", kw},
             }},
         });

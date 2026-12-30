@@ -1978,6 +1978,35 @@ inline std::optional<int> pickValueAs(CardContext& ctx, PlayerId chooser, const 
     return std::nullopt;
 }
 
+/// Whether this play of `source` showed off instance `instance` (CR 832).
+inline bool showedOff(const GameState& state, GameObjectId source, int instance = 0) {
+    if (!state.objectExists(source)) return false;
+    const auto& c = state.getObject(source).card_counters;
+    auto it = c.find("__show_off_" + std::to_string(instance) + "_did");
+    return it != c.end() && it->second == 1;
+}
+
+/// Might locked in when object `index` of Show Off instance `instance` was shown.
+/// -1 if that play did not show off, or the index is past the set.
+inline int showedOffMight(const GameState& state, GameObjectId source, int index,
+                          int instance = 0) {
+    if (!showedOff(state, source, instance)) return -1;
+    const auto& c = state.getObject(source).card_counters;
+    auto n = c.find("__show_off_" + std::to_string(instance) + "_n");
+    if (n == c.end() || index < 0 || index >= n->second) return -1;
+    auto it = c.find("__show_off_" + std::to_string(instance) + "_might_" + std::to_string(index));
+    return it == c.end() ? -1 : it->second;
+}
+
+/// Printed Energy cost locked in when that object was shown off. -1 if none.
+inline int showedOffEnergy(const GameState& state, GameObjectId source, int index,
+                           int instance = 0) {
+    if (!showedOff(state, source, instance)) return -1;
+    const auto& c = state.getObject(source).card_counters;
+    auto it = c.find("__show_off_" + std::to_string(instance) + "_energy_" + std::to_string(index));
+    return it == c.end() ? -1 : it->second;
+}
+
 } // namespace riftbound
 
 // The Equip base classes (SimpleEquipGear / UniversalEquipGear) are built on

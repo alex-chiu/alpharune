@@ -175,6 +175,7 @@ enum class TriggerType : uint8_t {
     WhenAFriendlyUnitMovesFromMyLocation, // Stealthy Pursuer
     WhenAFriendlyUnitChosenHere, // The Dreaming Tree (BF-scoped, first/turn -> draw 1)
     WhenYouKillAUnitWithASpell,  // Immortal Phoenix (play from trash)
+    WhenOpponentHoldsHere,       // Radiance Deploy: "When an opponent holds here, kill this"
 
     // ── Vendetta ──
     WhenIBecomeEmpowered,        // "When I become [Empowered]," — fires on the empowered object

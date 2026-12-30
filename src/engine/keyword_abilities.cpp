@@ -95,6 +95,67 @@ private:
     const CardDef def_ = keywordDef("Quick-Draw");
 };
 
+/// Total Disarm Value: the unit's own value plus every granted instance
+/// (CR 831.2). A keyword with no value counts as 1 (CR 831.1.c.3).
+int disarmTotal(const GameObject& unit) {
+    int total = unit.disarm_value;
+    for (const auto& ae : unit.aura_effects) {
+        if (ae.keyword != Keyword::Disarm) continue;
+        total += ae.keyword_value > 0 ? ae.keyword_value : 1;
+    }
+    if (total <= 0 && unit.hasKeyword(Keyword::Disarm)) total = 1;
+    return total;
+}
+
+/// [Disarm] — CR 831.1.d: "When I attack, give an enemy unit here -X [M] this turn."
+class DisarmAbility : public Card {
+public:
+    const CardDef& def() const override { return def_; }
+    TriggerType triggerType() const override { return TriggerType::WhenIAttack; }
+    unsigned choicesAtFinalization() const override { return kFinalizeTrigger; }
+    void onTrigger(CardContext& ctx, const std::vector<GameObjectId>&) override {
+        if (!ctx.state.objectExists(ctx.source)) return;
+        const auto& self = ctx.state.getObject(ctx.source);
+        const auto here = self.battlefieldId();
+        std::vector<GameObjectId> enemies;
+        if (here) {
+            for (auto id : boardObjects(ctx.state, [&](const GameObject& u) {
+                     if (!u.isUnit() || u.controller == ctx.controller) return false;
+                     auto bf = u.battlefieldId();
+                     return bf && *bf == *here;
+                 }))
+                enemies.push_back(id);
+        }
+        const GameObjectId picked = pickTarget(ctx, "Disarm: give an enemy unit here -Might", enemies);
+        if (finalizingChoices(ctx)) return;
+        if (picked == kInvalidId) return;
+        if (!ctx.state.objectExists(ctx.source)) return;
+        const int x = disarmTotal(ctx.state.getObject(ctx.source));
+        if (x <= 0) return;
+        ctx.executor.giveTemporaryMight(picked, -x);
+    }
+private:
+    const CardDef def_ = keywordDef("Disarm");
+};
+
+/// [Deploy] — CR 830.1.b: "When an opponent holds here, kill this."
+class DeployAbility : public Card {
+public:
+    const CardDef& def() const override { return def_; }
+    TriggerType triggerType() const override { return TriggerType::WhenOpponentHoldsHere; }
+    void onTrigger(CardContext& ctx, const std::vector<GameObjectId>&) override {
+        if (!ctx.state.objectExists(ctx.source)) return;
+        const auto& self = ctx.state.getObject(ctx.source);
+        if (!self.location.has_value()) return;
+        if (ctx.state.chain.resuming.has_value() &&
+            ctx.state.chain.resuming->source_left_board)
+            return;
+        ctx.executor.killObject(ctx.source);
+    }
+private:
+    const CardDef def_ = keywordDef("Deploy");
+};
+
 }  // namespace
 
 Card* keywordAbilityCard(Keyword keyword) {
@@ -102,11 +163,15 @@ Card* keywordAbilityCard(Keyword keyword) {
     static WeaponmasterAbility weaponmaster;
     static TemporaryAbility temporary;
     static QuickDrawAbility quick_draw;
+    static DisarmAbility disarm;
+    static DeployAbility deploy;
     switch (keyword) {
         case Keyword::Vision:       return &vision;
         case Keyword::Weaponmaster: return &weaponmaster;
         case Keyword::Temporary:    return &temporary;
         case Keyword::QuickDraw:    return &quick_draw;
+        case Keyword::Disarm:       return &disarm;
+        case Keyword::Deploy:       return &deploy;
         default:                    return nullptr;
     }
 }
@@ -118,6 +183,9 @@ int keywordAbilityInstances(const GameObject& object, Keyword keyword, bool own_
         if (ae.keyword == keyword) ++n;
     // CR 819.2: "Multiple instances of Quick-Draw do not trigger separately".
     if (keyword == Keyword::QuickDraw) n = std::min(n, 1);
+    // Disarm triggers once, using the summed value (CR 831.1.d.1).
+    // Deploy is redundant (CR 830.2).
+    if (keyword == Keyword::Disarm || keyword == Keyword::Deploy) n = std::min(n, 1);
     return n;
 }
 

@@ -1532,6 +1532,20 @@ void GameEngine::doExpirationBody() {
                 }
             }
         }
+        if (obj.temp_disarm_value != 0) {
+            obj.disarm_value -= obj.temp_disarm_value;
+            obj.temp_disarm_value = 0;
+            if (obj.disarm_value <= 0) {
+                obj.disarm_value = 0;
+                if (obj.card_def_id != kInvalidId) {
+                    const auto& def = card_db_.get(obj.card_def_id);
+                    if (!def.keywords.has(Keyword::Disarm))
+                        obj.keywords.clear(Keyword::Disarm);
+                } else {
+                    obj.keywords.clear(Keyword::Disarm);
+                }
+            }
+        }
         obj.recomputeMight();   // the temp fields were cleared above
 
         // Pure-flag keywords granted "this turn" (Bounty Hunter's
@@ -1631,6 +1645,13 @@ bool GameEngine::canPayEquip(PlayerId player, GameObjectId gear, GameObjectId un
 // pickTarget then returns this choice at resolution, or nothing if it is no
 // longer legal (a mistarget: the instruction is ignored).
 void GameEngine::chooseTargetsAtFinalize(ChainItem& item) {
+    // A permanent's play is finalized here. [Show Off] is decided then
+    // (CR 832.1.c.2), before the permanent enters the board.
+    if (item.is_permanent) {
+        if (state_.objectExists(item.source))
+            performShowOff(item.controller, item.source);
+        return;
+    }
     // A keyword's own ability has no card id: its Card is the keyword's
     // (engine/keyword_abilities.h), whose choices are made here too (D22).
     if (item.card_def_id == kInvalidId && !item.keyword_ability.has_value()) return;
@@ -1946,6 +1967,9 @@ void GameEngine::makeNewChoicesFor(ChainItemId item_id) {
     const Card* card = card_registry_.get(item->card_def_id);
     if (!card) return;
     const PlayerId chooser = item->controller;
+    // Making new choices remakes every decision, Show Off included (CR 750).
+    if (item->is_spell && state_.objectExists(item->source))
+        performShowOff(chooser, item->source);
     const auto legal = card->enumerateLegalTargets(state_, chooser);
 
     const auto requirement = card->getTargetRequirements();
@@ -3679,6 +3703,15 @@ bool GameEngine::prePlayProbe(PlayerId player, GameObjectId card_id,
 void GameEngine::executePlayCard(const Intent& intent) {
     auto& ps = state_.player(intent.player);
     auto& card = state_.getObject(intent.card);
+    // Gear without [Deploy] is played to its controller's base (CR 149.2).
+    // Gear with [Deploy] is played only to a battlefield (CR 830.1.b).
+    if (card.isGear()) {
+        const LocationId where = intent.play_location.value_or(LocationId{BaseLocation{intent.player}});
+        if (!effect_executor_->gearMayBePlayedTo(intent.player, card, where)) {
+            RIFT_TRACE(events_, "PLAY_BLOCKED: " + card.name + " cannot be played there");
+            return;
+        }
+    }
     forgetPlayPayments(intent.player, intent.card);   // a new play: nothing is paid yet
     // Where the card is played from. The Chosen Champion's play intent is the
     // hand play's (the generator lists it with the hand's units, CR 420.1.a),
@@ -3851,6 +3884,9 @@ bool GameEngine::chooseSpellBeforeItsCost(PlayerId player, GameObjectId card_id,
     // Card::pickTarget choose it here; the rest keep the targets they were
     // played with.
     target_chosen_at_play = false;
+    // [Show Off] is a finalization choice, and a cost that depends on it
+    // ("if you showed off, this costs less") is determined after it (CR 832, 356).
+    performShowOff(player, card_id);
     if (play_targets.empty() && card.card_def_id != kInvalidId) {
         const Card* sc = card_registry_.get(card.card_def_id);
         // Played by an effect, a spell whose one required target a play
@@ -5516,6 +5552,8 @@ void GameEngine::executePlayFromHidden(const Intent& intent) {
         card.card_counters[Card::kPlayedNotFromHand] = 1;
         events_.emit(CardPlayedEvent{intent.card, intent.player,
             card.card_type, ps.cards_played_this_turn, /*energy_spent=*/0});
+        // A hidden spell pays no cost; Show Off is still a finalization choice.
+        performShowOff(intent.player, intent.card);
         const auto chain_id =
             chain_manager_->addSpell(intent.card, intent.player, intent.targets);
         // A spell that takes its target through Card::pickTarget was played
@@ -5761,7 +5799,8 @@ std::vector<Intent> GameEngine::generateMainPhaseActions(PlayerId player) const 
         }
     }
 
-    // Play gear from hand (to base only, CR 149.2)
+    // Play gear from hand. Ordinary gear goes to base only (CR 149.2).
+    // Gear with [Deploy] is played only to a battlefield (CR 830.1.b).
     for (auto card_id : ps.hand) {
         if (locked_out) break;
         auto& card = state_.getObject(card_id);
@@ -5772,8 +5811,16 @@ std::vector<Intent> GameEngine::generateMainPhaseActions(PlayerId player) const 
         play_intent.type = IntentType::PlayCard;
         play_intent.player = player;
         play_intent.card = card_id;
-        play_intent.play_location = BaseLocation{player};
-        actions.push_back(play_intent);
+        if (card.hasKeyword(Keyword::Deploy)) {
+            for (const auto& bf : state_.battlefields) {
+                Intent bf_play = play_intent;
+                bf_play.play_location = BattlefieldLocation{bf.id};
+                actions.push_back(bf_play);
+            }
+        } else {
+            play_intent.play_location = BaseLocation{player};
+            actions.push_back(play_intent);
+        }
     }
 
     // Play spells from hand — Neutral Open allows any spell (Action or not).
@@ -5991,8 +6038,16 @@ void GameEngine::generateReactionPermanentActions(PlayerId player, IntentType in
         if (card.isGear()) {
             if (!card.hasKeyword(Keyword::QuickDraw) && !card_obj->hasReactionTiming()) continue;
             if (!canAfford(player, card_id)) continue;
-            play.play_location = BaseLocation{player};
-            actions.push_back(play);
+            if (card.hasKeyword(Keyword::Deploy)) {
+                for (const auto& bf : state_.battlefields) {
+                    Intent bf_play = play;
+                    bf_play.play_location = BattlefieldLocation{bf.id};
+                    actions.push_back(bf_play);
+                }
+            } else {
+                play.play_location = BaseLocation{player};
+                actions.push_back(play);
+            }
         } else if (card.isUnit()) {
             if (!card_obj->hasReactionTiming()) continue;
             if (!canAfford(player, card_id)) continue;
@@ -6634,6 +6689,11 @@ void GameEngine::generateTrashReplayActions(PlayerId player, bool action_ok,
             if (card.isUnit() && cc && cc->restrictsPlayLocations()) {
                 for (const auto& loc : cc->getPlayLocations(state_, player))
                     make(IntentType::PlayCard, {}, loc);
+                continue;
+            }
+            if (card.isGear() && card.hasKeyword(Keyword::Deploy)) {
+                for (const auto& bf : state_.battlefields)
+                    make(IntentType::PlayCard, {}, LocationId{BattlefieldLocation{bf.id}});
                 continue;
             }
             make(IntentType::PlayCard, {}, LocationId{BaseLocation{player}});
@@ -8225,6 +8285,7 @@ void GameEngine::recalculateAuras() {
             again(Keyword::Assault, def.assault_value);
             again(Keyword::Shield, def.shield_value);
             again(Keyword::Deflect, def.deflect_value);
+            again(Keyword::Disarm, def.disarm_value > 0 ? def.disarm_value : 1);
         });
     }
 
@@ -8984,7 +9045,10 @@ void GameEngine::recallMisplacedObjects() {
         if (obj.controller == PlayerId::None) continue;
         const LocationId home{BaseLocation{obj.controller}};
         bool recall = false;
-        if (obj.isGear() && !obj.attached_to.has_value() && obj.isAtBattlefield())
+        // Non-unit gear with [Deploy] stays at its battlefield (CR 830.1.b.3).
+        // A Deploy gear that is a unit is recalled by the unit rules, not this one.
+        if (obj.isGear() && !obj.attached_to.has_value() && obj.isAtBattlefield() &&
+            !(obj.hasKeyword(Keyword::Deploy) && !obj.isUnit()))
             recall = true;
         if ((obj.isPermanent() || obj.isRune()) && !obj.attached_to.has_value() &&
             obj.isAtBase() && *obj.location != home)
@@ -9127,6 +9191,8 @@ GameObjectId GameEngine::instantiateCard(CardDefId def_id, PlayerId owner) {
     obj.assault_value = def.assault_value;
     obj.shield_value = def.shield_value;
     obj.deflect_value = def.deflect_value;
+    obj.disarm_value = def.disarm_value;
+    if (obj.keywords.has(Keyword::Disarm) && obj.disarm_value <= 0) obj.disarm_value = 1;
     obj.might_bonus = def.might_bonus;
 
     return obj_id;
@@ -10614,6 +10680,156 @@ bool GameEngine::payCardCostQuietly(PlayerId player, GameObjectId card_obj,
     }
     const int extra = extra_any + extraAnyPowerCost(state_, player, card);
     return extra <= 0 || effect_executor_->payAnyPower(player, extra, f);
+}
+
+void GameEngine::performShowOff(PlayerId player, GameObjectId source) {
+    if (!state_.objectExists(source)) return;
+    const auto& card_obj = state_.getObject(source);
+    if (card_obj.card_def_id == kInvalidId) return;
+    const Card* card = card_registry_.get(card_obj.card_def_id);
+    if (!card) return;
+    const int instances = card->showOffInstances();
+    if (instances <= 0) return;
+
+    auto& counters = state_.getObject(source).card_counters;
+    counters.erase("__show_off_instances");
+    for (int i = 0; i < 4; ++i) {
+        const std::string p = "__show_off_" + std::to_string(i);
+        counters.erase(p + "_did");
+        counters.erase(p + "_n");
+        for (int k = 0; k < 8; ++k) {
+            counters.erase(p + "_might_" + std::to_string(k));
+            counters.erase(p + "_energy_" + std::to_string(k));
+            counters.erase(p + "_power_" + std::to_string(k));
+        }
+    }
+    counters["__show_off_instances"] = instances;
+
+    // A probe or a quiet stretch does not ask: the play is judged as if the
+    // optional Show Off was declined.
+    if (events_.quiet()) {
+        for (int i = 0; i < instances && i < 4; ++i)
+            counters["__show_off_" + std::to_string(i) + "_did"] = 0;
+        return;
+    }
+
+    auto candidates = [&](int instance) {
+        std::vector<GameObjectId> out;
+        for (auto id : state_.player(player).hand) {
+            if (id == source || !state_.objectExists(id)) continue;
+            const auto& obj = state_.getObject(id);
+            if (obj.is_hidden) continue;   // facedown cards cannot be shown off
+            if (card->showOffMatches(state_, player, id, instance, true)) out.push_back(id);
+        }
+        for (auto& [id, obj] : state_.objects.onBoard()) {
+            if (id == source || obj.is_hidden) continue;
+            if (obj.controller != player) continue;
+            if (card->showOffMatches(state_, player, id, instance, false)) out.push_back(id);
+        }
+        std::sort(out.begin(), out.end());
+        out.erase(std::unique(out.begin(), out.end()), out.end());
+        return out;
+    };
+
+    auto lock = [&](int instance, const std::vector<GameObjectId>& shown) {
+        auto& c = state_.getObject(source).card_counters;
+        const std::string p = "__show_off_" + std::to_string(instance);
+        c[p + "_did"] = 1;
+        c[p + "_n"] = static_cast<int>(shown.size());
+        for (int k = 0; k < static_cast<int>(shown.size()) && k < 8; ++k) {
+            const auto id = shown[static_cast<size_t>(k)];
+            int might = 0, energy = 0, power = 0;
+            if (state_.objectExists(id)) {
+                const auto& obj = state_.getObject(id);
+                might = obj.current_might;
+                if (obj.card_def_id != kInvalidId) {
+                    const auto& def = card_db_.get(obj.card_def_id);
+                    energy = def.energy_cost;
+                    power = def.power_cost;
+                }
+            }
+            c[p + "_might_" + std::to_string(k)] = might;
+            c[p + "_energy_" + std::to_string(k)] = energy;
+            c[p + "_power_" + std::to_string(k)] = power;
+            // Only a card shown from hand is revealed (FAQ).
+            if (state_.objectExists(id) && state_.getObject(id).zone == ZoneType::Hand) {
+                CardRevealedEvent ev;
+                ev.card = id;
+                ev.card_def_id = state_.getObject(id).card_def_id;
+                ev.owner = state_.getObject(id).owner;
+                ev.revealed_to_all = true;
+                ev.source_zone = ZoneType::Hand;
+                events_.emit(ev);
+            }
+        }
+    };
+
+    for (int instance = 0; instance < instances && instance < 4; ++instance) {
+        const int need = std::max(1, card->showOffNeed(instance));
+        auto pool = candidates(instance);
+        // A legal set must exist before the optional Show Off is offered.
+        bool possible = static_cast<int>(pool.size()) >= need;
+        if (possible && need == 1) {
+            possible = false;
+            for (auto id : pool)
+                if (card->showOffSetLegal(state_, player, {id}, instance)) { possible = true; break; }
+        }
+        const std::string p = "__show_off_" + std::to_string(instance);
+        if (!possible) {
+            state_.getObject(source).card_counters[p + "_did"] = 0;
+            continue;
+        }
+
+        Intent yes;
+        yes.type = IntentType::MakeChoice;
+        yes.player = player;
+        yes.chosen_value = 1;
+        yes.choice_label = "Show Off";
+        Intent no;
+        no.type = IntentType::MakeChoice;
+        no.player = player;
+        no.chosen_value = 0;
+        no.choice_label = "Do not Show Off";
+        no.declines = true;
+        const Intent decided = decideNow(player, {yes, no}, PromptKind::ShowOff, source,
+                                         "Show Off");
+        if (decided.chosen_value != 1) {
+            state_.getObject(source).card_counters[p + "_did"] = 0;
+            continue;
+        }
+
+        std::vector<GameObjectId> shown;
+        bool failed = false;
+        for (int n = 0; n < need; ++n) {
+            std::vector<Intent> options;
+            std::vector<GameObjectId> left;
+            for (auto id : pool) {
+                if (std::find(shown.begin(), shown.end(), id) != shown.end()) continue;
+                // Offer an object only if some completion can still be legal
+                // when the set predicate is "each matches". Cards with a
+                // set predicate still see every remaining match.
+                left.push_back(id);
+                Intent opt;
+                opt.type = IntentType::MakeChoice;
+                opt.player = player;
+                opt.chosen_objects = {id};
+                options.push_back(std::move(opt));
+            }
+            if (left.empty()) { failed = true; break; }
+            const Intent picked = decideNow(player, options, PromptKind::ShowOff, source,
+                                            "Show Off: choose an object");
+            GameObjectId choice = left.front();
+            if (!picked.chosen_objects.empty() &&
+                std::find(left.begin(), left.end(), picked.chosen_objects.front()) != left.end())
+                choice = picked.chosen_objects.front();
+            shown.push_back(choice);
+        }
+        if (failed || !card->showOffSetLegal(state_, player, shown, instance)) {
+            state_.getObject(source).card_counters[p + "_did"] = 0;
+            continue;
+        }
+        lock(instance, shown);
+    }
 }
 
 } // namespace riftbound

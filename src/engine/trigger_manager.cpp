@@ -1033,6 +1033,15 @@ void TriggerManager::fireAttackDefendTriggers(GameObjectId id, BattlefieldId bat
         cardFiresOn(card_registry_, obj.card_def_id, TriggerType::WhenIAttackOrDefend)) {
         fireTrigger(id, obj.controller, 0, TriggerType::WhenIAttackOrDefend);
     }
+    // [Disarm]: one attack trigger using the summed Disarm Value (CR 831).
+    if (is_attacker && obj.hasKeyword(Keyword::Disarm)) {
+        queueKeywordAbilities(id, obj.controller, Keyword::Disarm, false);
+        for (auto& item : state_.chain.items) {
+            if (item.source == id && item.keyword_ability == Keyword::Disarm &&
+                item.status == ChainItemStatus::Pending)
+                item.fired_trigger = TriggerType::WhenIAttack;
+        }
+    }
 
     // Attached gear's combat triggers.
     if (is_attacker) {
@@ -1469,6 +1478,28 @@ void TriggerManager::onScore(const ScoreEvent& e) {
         }
         if (cardFiresOn(card_registry_, bf_def, TriggerType::WhenYouScoreHere)) {
             fireTrigger(bf.card_object_id, e.player, 0, TriggerType::WhenYouScoreHere);
+        }
+    }
+
+    // [Deploy]: "When an opponent holds here, kill this" (CR 830.1.b).
+    if (e.method == ScoreMethod::Hold) {
+        std::vector<GameObjectId> deploy_gear;
+        for (auto& [id, obj] : state_.objects.onBoard()) {
+            if (!obj.hasKeyword(Keyword::Deploy) || !obj.location.has_value()) continue;
+            auto bf = obj.battlefieldId();
+            if (!bf || *bf != e.battlefield) continue;
+            if (obj.controller == e.player || obj.controller == PlayerId::None) continue;
+            deploy_gear.push_back(id);
+        }
+        std::sort(deploy_gear.begin(), deploy_gear.end());
+        for (auto id : deploy_gear) {
+            const PlayerId owner = state_.getObject(id).controller;
+            queueKeywordAbilities(id, owner, Keyword::Deploy, false);
+            for (auto& item : state_.chain.items) {
+                if (item.source != id || item.keyword_ability != Keyword::Deploy) continue;
+                if (item.status != ChainItemStatus::Pending) continue;
+                item.fired_trigger = TriggerType::WhenOpponentHoldsHere;
+            }
         }
     }
 

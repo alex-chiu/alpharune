@@ -188,6 +188,7 @@ struct GameObject {
     int temp_deflect_value = 0;  // [Deflect N] given "this turn" (EffectExecutor::
                                  // giveTemporaryKeyword); added to deflect_value by
                                  // deflectCostFor, zeroed at the expiration step
+    int temp_disarm_value = 0;   // [Disarm N] given "this turn"
     int temp_might_bonus = 0;    // temporary +N might applied "this turn"
     // "Its base Might becomes N this turn" (Dragon Form): a trait-altering
     // effect (CR 143.2.a, 479.2), applied after copy effects and before
@@ -238,6 +239,7 @@ struct GameObject {
     int assault_value = 0;
     int shield_value = 0;
     int deflect_value = 0;
+    int disarm_value = 0;
 
     // ── Attachment ──
     std::optional<GameObjectId> attached_to;          // card I'm attached to
