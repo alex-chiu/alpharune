@@ -4,9 +4,10 @@
 /// expensive to hit organically in MCTS replays.
 ///
 /// CRs covered:
-///   - 431.1.c: reveal beyond deck does NOT cause Burn Out
-///   - 431.2.a-c: Burn Out sequence (recycle trash, opponent gains 1)
-///   - 431.3:    burn-out point that puts opp at victory_score wins game
+///   - 432.1.c: reveal beyond deck does NOT cause Burn Out
+///   - 432.2.a-c: Burn Out sequence (recycle trash, opponent gains 1)
+///   - 432.3.c / 432.3.c.1: only a burn-out point after the first in a
+///     sequence wins immediately; the first burn-out point wins in a cleanup
 ///   - 466.1.a.1: non-Conquer/non-Hold score sources skip WP restrictions
 ///   - 466.1.b.1: Hold at penultimate always grants Winning Point
 ///   - 466.1.b.2: Conquer at penultimate requires all BFs scored this turn,
@@ -101,9 +102,10 @@ TEST_F(BurnOutScoringTest, BurnOut_AtScoreZero_OpponentStillGainsPoint) {
     EXPECT_EQ(state.player(P2).score, 1);
 }
 
-TEST_F(BurnOutScoringTest, BurnOut_BringsOpponentToVictoryScore_OpponentWinsImmediately) {
-    // CR 431.3: burn-out point that puts opp at >= victory_score with more
-    // points than us wins the game immediately, no cleanup wait.
+TEST_F(BurnOutScoringTest, BurnOut_FirstPointToVictoryScore_DoesNotWinUntilCleanup) {
+    // CR 432.2.c: the first burn-out gives the opponent 1 point. That point is
+    // a normal point (CR 194.1.d). Reaching the Victory Score with it does not
+    // end the game here; CR 194.2 and 323.1 declare the win in a cleanup.
     auto t1 = addToDeck(P1, 1);
     state.player(P1).main_deck.clear();
     state.getObject(t1).zone = ZoneType::Trash;
@@ -114,16 +116,58 @@ TEST_F(BurnOutScoringTest, BurnOut_BringsOpponentToVictoryScore_OpponentWinsImme
     EffectExecutor exec(state, events, card_db);
     exec.drawCards(P1, 1);
 
+    EXPECT_EQ(state.player(P2).score, state.mode.victory_score);
+    EXPECT_FALSE(state.game_over)
+        << "the first burn-out point does not win immediately (CR 432.3.c)";
+    EXPECT_EQ(state.player(P1).hand.size(), 1u);
+}
+
+TEST_F(BurnOutScoringTest, BurnOut_FirstPointToVictoryScore_CleanupDeclaresTheWin) {
+    makeEngineAndSeedBattlefields();
+    FirstChoiceAgent a1, a2;
+    engine_->testHook_setAgents(&a1, &a2);
+    seedLegends();
+    auto& s = *eng_state();
+    auto t1 = s.createObject();
+    s.getObject(t1).owner = P1;
+    s.getObject(t1).controller = P1;
+    s.getObject(t1).zone = ZoneType::Trash;
+    s.player(P1).trash.push_back(t1);
+    s.player(P1).score = 3;
+    s.player(P2).score = s.mode.victory_score - 1;
+
+    engine_->testHook_drawCards(P1, 1);
+    EXPECT_EQ(s.player(P2).score, s.mode.victory_score);
+    EXPECT_FALSE(s.game_over);
+    EXPECT_EQ(s.player(P1).hand.size(), 1u);
+
+    engine_->testHook_cleanup();
+    EXPECT_TRUE(s.game_over);
+    EXPECT_EQ(s.winner, P2);
+}
+
+TEST_F(BurnOutScoringTest, BurnOut_LaterPointInSequence_WinsImmediately) {
+    // Empty deck and trash: the draw burns out, then burns out again. The
+    // first point is normal. A later point that reaches the Victory Score
+    // with more points than the opponent wins immediately (CR 432.3.c.1),
+    // without a cleanup. Starting one short, the first point reaches the
+    // Victory Score and the next burn-out is the immediate win.
+    state.player(P1).score = 0;
+    state.player(P2).score = state.mode.victory_score - 1;
+
+    EffectExecutor exec(state, events, card_db);
+    exec.drawCards(P1, 1);
+
     EXPECT_TRUE(state.game_over);
     EXPECT_EQ(state.winner, P2);
-    EXPECT_EQ(state.player(P2).score, state.mode.victory_score);
+    EXPECT_EQ(state.player(P2).score, state.mode.victory_score + 1);
 }
 
 TEST_F(BurnOutScoringTest, BurnOut_DeckAndTrashEmpty_BurnsOutUntilOpponentWins) {
     // CR 432.3 / 432.3.a: with an empty trash the deck stays empty, so trying
-    // to finish the draw burns out again — a point to the opponent each time —
-    // until the opponent passes the Victory Score and wins (432.3.c.1:
-    // immediately, without waiting for a cleanup).
+    // to finish the draw burns out again — a point to the opponent each time.
+    // The first of those points is a normal point; a later one that reaches
+    // the Victory Score wins immediately (432.3.c.1).
     state.player(P1).score = 4;
     state.player(P2).score = 2;
     // Both deck + trash already empty.

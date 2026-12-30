@@ -214,6 +214,41 @@ TEST_F(CardTestFixture, BatteringRam_CostReductionScalesAndFloors) {
         << "net energy floored at 1 -> reduction capped at 4";
 }
 
+TEST_F(CardTestFixture, BatteringRam_EngineCostFollowsFinalizedCards) {
+    // CR 420.4.b: a card counts as played once it has been Finalized. Cost is
+    // determined while Battering Ram is still Pending, so the first play of
+    // the turn costs the printed [5]. After one other card, the example cost
+    // is [4].
+    constexpr CardDefId kBlastCorpsCadet = 336;  // unit, printed [2]
+    auto ram = addToHand(P1, kBatteringRam);
+
+    state.player(P1).rune_pool.energy = 4;
+    withEngine([&](GameEngine& e) {
+        EXPECT_FALSE(e.testHook_canAfford(P1, ram))
+            << "no other card finalized: Battering Ram still costs [5]";
+    });
+    state.player(P1).rune_pool.energy = 5;
+    withEngine([&](GameEngine& e) {
+        EXPECT_TRUE(e.testHook_canAfford(P1, ram));
+    });
+
+    auto cadet = addToHand(P1, kBlastCorpsCadet);
+    playThroughEngine(cadet);
+    ASSERT_EQ(state.player(P1).cards_played_this_turn, 1);
+    ASSERT_TRUE(inHand(P1, ram));
+
+    state.player(P1).rune_pool.energy = 3;
+    withEngine([&](GameEngine& e) {
+        EXPECT_FALSE(e.testHook_canAfford(P1, ram));
+    });
+    state.player(P1).rune_pool.energy = 4;
+    playThroughEngine(ram, nullptr, std::nullopt, nullptr, /*fund=*/false);
+    EXPECT_EQ(state.getObject(ram).zone, ZoneType::Base);
+    EXPECT_EQ(state.player(P1).rune_pool.energy, 0)
+        << "CR 420.4.b example: after one other card, Battering Ram costs [4]";
+    EXPECT_EQ(state.player(P1).cards_played_this_turn, 2);
+}
+
 // ─── [352] Rek'Sai, Breacher — engine-handled clauses. ──────────────────────
 
 TEST_F(CardTestFixture, RekSaiBreacher_HasAccelerateAndAssault) {

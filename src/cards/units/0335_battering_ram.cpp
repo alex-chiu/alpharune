@@ -19,6 +19,10 @@ public:
     // of [1]." Printed energy cost is [5]; clamp the reduction so net energy
     // never drops below 1 (the engine only floors selfCostReduction results
     // at 0, so we enforce the printed minimum here).
+    // CR 420.4.b: "played" here means Finalized. Cost is determined while
+    // this card is still Pending (CR 356.4.g, 359), so the count does not
+    // include this play. After one other finalized card the example cost is
+    // [4]; as the first card of the turn the cost is the printed [5].
     static constexpr int kPrintedEnergyCost = 5;
     int selfCostReduction(const GameState& state, PlayerId player) const override {
         int played = state.player(player).cards_played_this_turn;
