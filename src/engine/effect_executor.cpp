@@ -2424,6 +2424,14 @@ GameObjectId EffectExecutor::createToken(PlayerId controller, CardType type,
     obj.current_might = might;
     obj.tags = tags;
     obj.keywords = keywords;
+    // A registered token card carries its printed keywords and tags (CR 187):
+    // a Bomb token is Deploy gear with the Bomb tag even when the caller
+    // passed none of those.
+    if (token_card != kInvalidId) {
+        const auto& def = card_db_.get(token_card);
+        obj.keywords = keywords | def.keywords;
+        if (tags.empty()) obj.tags = def.tags;
+    }
     obj.location = location;
     // Renata Glasc, Industrialist: "Your tokens enter ready." Continuous
     // replacement on token creation — a friendly token never enters exhausted
