@@ -948,7 +948,7 @@ bool EffectExecutor::payAnyPower(PlayerId player, int amount, SpendFor f) {
     return payResources(player, 0, amount, resource::kAnyDomain, f);
 }
 
-bool EffectExecutor::burnOut(PlayerId player) {
+bool EffectExecutor::burnOut(PlayerId player, bool after_first_in_sequence) {
     auto& ps = state_.player(player);
     // CR 432.2: recycle the trash into the Main Deck (possibly nothing —
     // CR 432.3: the deck may stay empty), then an opponent gains 1 point.
@@ -982,14 +982,16 @@ bool EffectExecutor::burnOut(PlayerId player) {
                      toString(opp_id) + " gains 1 point (CR 432.2.c) -> " +
                      std::to_string(opp_ps.score));
     events_.emit(PointsGainedEvent{opp_id, 1, opp_ps.score});
-    // CR 432.3.c.1: a burn-out point that reaches the Victory Score with more
-    // points than every opponent wins immediately, without waiting for cleanup.
-    if (opp_ps.score >= effectiveVictoryScore() &&
+    // CR 432.3.c / 432.3.c.1: only a point gained AFTER the first burn-out
+    // in this sequence wins immediately. The first burn-out point is a
+    // normal point; CR 194.2 and 323.1 put that win in a cleanup.
+    if (after_first_in_sequence &&
+        opp_ps.score >= effectiveVictoryScore() &&
         opp_ps.score > ps.score) {
         state_.game_over = true;
         state_.winner = opp_id;
         state_.game_over_reason = std::string(toString(opp_id)) +
-                                   " wins via burn-out point (CR 432.3)";
+                                   " wins via burn-out point (CR 432.3.c)";
         events_.emit(GameOverEvent{opp_id, state_.game_over_reason});
         return false;
     }
@@ -1005,9 +1007,11 @@ bool EffectExecutor::burnOutUntilDeckHasCards(PlayerId player) {
     // The opponent gains a point per pass, so this always terminates; the
     // bound is only a guard against a state where nobody can win.
     const auto& opp_ps = state_.player(opponent(player));
+    bool after_first = false;
     for (int guard = 0; ps.main_deck.empty() && !state_.game_over && guard < 256; ++guard) {
         const int score_before = opp_ps.score;
-        burnOut(player);
+        burnOut(player, after_first);
+        after_first = true;
         // No card came back and no point was gained (the opponent can't gain
         // points): another pass would change nothing.
         if (ps.main_deck.empty() && opp_ps.score == score_before) break;

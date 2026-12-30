@@ -436,9 +436,13 @@ public:
     /// cards (in burn order); emits ObjectStateChangedEvent "burned" per card.
     std::vector<GameObjectId> burn(PlayerId player, int count);
     /// One Burn Out (CR 432.2): recycle `player`'s trash into their Main Deck
-    /// (possibly nothing) and give the opponent 1 point. Returns true if the
-    /// deck now has cards and the game is still going.
-    bool burnOut(PlayerId player);
+    /// (possibly nothing) and give the opponent 1 point. The first burn-out
+    /// point in a sequence is a normal point: a win is declared in a cleanup
+    /// (CR 194.2, 323.1). `after_first_in_sequence` is a later burn-out of
+    /// CR 432.3; that point wins immediately if it reaches the Victory Score
+    /// with more points than every opponent (CR 432.3.c, 432.3.c.1).
+    /// Returns true if the deck now has cards and the game is still going.
+    bool burnOut(PlayerId player, bool after_first_in_sequence = false);
     /// Burn out repeatedly until the deck has a card or the game ends (CR 432.3).
     bool burnOutUntilDeckHasCards(PlayerId player);
     void healObject(GameObjectId target);
