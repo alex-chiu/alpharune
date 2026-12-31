@@ -27,6 +27,7 @@
 #include <boost/signals2/connection.hpp>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <random>
 #include <vector>
 
@@ -877,13 +878,15 @@ private:
     /// Check if a player can afford a card's cost with available runes.
     /// `extra_any_power`: [A] owed on top of everything else (a battlefield's
     /// pay-to-play-here cost).
-    bool canAfford(PlayerId player, GameObjectId card_obj, int extra_any_power = 0) const;
+    bool canAfford(PlayerId player, GameObjectId card_obj, int extra_any_power = 0,
+                   std::optional<LocationId> where = std::nullopt) const;
     /// The play-legality gates in front of every play (Card::canBePlayed, a
     /// spell-name lock), without the cost.
     bool passesPlayGates(PlayerId player, GameObjectId card_obj) const;
     /// The Energy / Power half of canAfford, with `adj` taken off the cost.
     bool canAffordWith(PlayerId player, GameObjectId card_obj, int extra_any_power,
-                       const Card::PlayCostAdjust& adj) const;
+                       const Card::PlayCostAdjust& adj,
+                       std::optional<LocationId> where = std::nullopt) const;
     /// Options a main-phase or showdown list is reserved for (the list grew
     /// by doubling: five buffers and fifteen moves of an Intent for sixteen).
     static constexpr size_t kOptionsReserved = 16;

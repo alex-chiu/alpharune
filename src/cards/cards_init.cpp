@@ -996,6 +996,16 @@ void register_card_1082(CardRegistry&);
 void register_card_1091(CardRegistry&);
 void register_card_1097(CardRegistry&);
 void register_card_1111(CardRegistry&);
+void register_card_1112(CardRegistry&);
+void register_card_1113(CardRegistry&);
+void register_card_1114(CardRegistry&);
+void register_card_1115(CardRegistry&);
+void register_card_1116(CardRegistry&);
+void register_card_1117(CardRegistry&);
+void register_card_1118(CardRegistry&);
+void register_card_1119(CardRegistry&);
+void register_card_1120(CardRegistry&);
+void register_card_1121(CardRegistry&);
 void register_card_1123(CardRegistry&);
 
 void registerAllCards(CardRegistry& registry) {
@@ -1991,6 +2001,16 @@ void registerAllCards(CardRegistry& registry) {
     register_card_1091(registry);
     register_card_1097(registry);
     register_card_1111(registry);
+    register_card_1112(registry);
+    register_card_1113(registry);
+    register_card_1114(registry);
+    register_card_1115(registry);
+    register_card_1116(registry);
+    register_card_1117(registry);
+    register_card_1118(registry);
+    register_card_1119(registry);
+    register_card_1120(registry);
+    register_card_1121(registry);
     register_card_1123(registry);
 }
 

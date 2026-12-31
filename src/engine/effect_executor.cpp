@@ -3294,6 +3294,14 @@ bool EffectExecutor::playPayingCost(PlayerId player, GameObjectId card,
     // as it begins (Card::forgetPlayPayments) — not after this play's own
     // additional cost has set its flags (testing phase K1).
     Card::forgetPlayPayments(state_, cardFor(state_.getObject(card).card_def_id), player, card);
+    auto& play_ps = state_.player(player);
+    const auto saved_play_location = play_ps.current_play_location;
+    play_ps.current_play_location = location;
+    struct RestorePlayLocation {
+        PlayerState& ps;
+        std::optional<LocationId> saved;
+        ~RestorePlayLocation() { ps.current_play_location = saved; }
+    } restore_play_location{play_ps, saved_play_location};
     // "As you play me" choices come before the cost (CR 355.1 -> 356); only
     // for a play that is going to be paid for.
     if (!can_afford_ || can_afford_(player, card)) makeAsYouPlayChoices(player, card);

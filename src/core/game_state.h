@@ -166,6 +166,7 @@ struct PlayerState {
     // Turn-scoped effects of a resolved spell (reset in resetTurnTracking):
     bool units_enter_ready_this_turn = false;   // "Units you play this turn enter ready" (Confront, Bushwhack)
     bool next_unit_enters_ready = false;        // "The next unit you play this turn enters ready" (Sun Disc)
+    bool next_unit_has_accelerate = false;      // "The next unit you play this turn has [Accelerate]" (Firelights' Hideout)
     bool unit_died_this_turn = false;           // a unit this player controlled died this turn (Spoils of War)
     // How many units this player controlled died this turn, and how many of
     // those during their own Beginning Phase: "the first time a friendly unit
@@ -350,6 +351,10 @@ struct PlayerState {
     // turn. Lets the cost path know the source without threading it through
     // every signature (Card::grantsAccelerateTo, CostModifier::from_hand_only).
     Intent::PlaySource current_play_source = Intent::PlaySource::Hand;
+    // Where the play being paid for is going. Set around cost payment so a
+    // location-dependent discount (Hunters' Circle) is the same for the
+    // affordability check and the payment. Empty at every other moment.
+    std::optional<LocationId> current_play_location;
 
     // ── Vendetta ─────────────────────────────────────────────────────────
     int cards_burned_this_turn = 0;       // cards this player Burned this turn (CR 441)
@@ -427,6 +432,7 @@ struct PlayerState {
         unit_died_in_beginning_this_turn = false;
         units_enter_ready_this_turn = false;
         next_unit_enters_ready = false;
+        next_unit_has_accelerate = false;
         unit_died_this_turn = false;
         unit_deaths_this_turn = 0;
         unit_deaths_in_beginning_this_turn = 0;
@@ -460,6 +466,15 @@ struct BattlefieldState {
     // do, they play it to this battlefield." (Dragon Roost). 0 = no such offer.
     int paid_play_power = 0;
     std::string paid_play_tag;
+    // Hunters' Circle: "the first unit or gear they play here on their turn
+    // costs [1] less." Recomputed each aura pass.
+    bool first_unit_or_gear_here_costs_1_less = false;
+    // Unit and gear plays to this battlefield this turn, per player (Hunters'
+    // Circle, Rakelstake). Reset when a turn starts.
+    int unit_or_gear_plays_this_turn[2] = {0, 0};
+    // Non-token units that died here this turn, per controller (Black Rose
+    // Sanctum). Reset when a turn starts.
+    int nontoken_unit_deaths_this_turn[2] = {0, 0};
     int empower_cost_reduction[2] = {0, 0}; // Risen Altar: per-player [Empower] discount for units here
     bool is_contested = false;
     PlayerId contested_by = PlayerId::None;
