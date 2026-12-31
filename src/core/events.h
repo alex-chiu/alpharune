@@ -235,6 +235,20 @@ struct UnitStunnedEvent {
     PlayerId     victim_controller;
 };
 
+/// An object you control gave a unit a -[M] effect (CR: reducing Might).
+/// `amount` is how much more negative the effect is than before (positive).
+struct MightReducedEvent {
+    GameObjectId unit;
+    PlayerId     reducer;
+    int          amount = 0;
+};
+
+/// Friendly units of `player` that became exhausted together.
+struct UnitsExhaustedEvent {
+    PlayerId player;
+    int      count = 0;
+};
+
 /// A unit/object was readied. Emitted by EffectExecutor::readyObject.
 /// Drives WhenIAmReadied (Irelia, Fervent).
 struct UnitReadiedEvent {
@@ -441,6 +455,8 @@ public:
     boost::signals2::signal<void(const StateSettledEvent&)>       on_state_settled;
     boost::signals2::signal<void(const ObjectStateChangedEvent&)> on_object_state_changed;
     boost::signals2::signal<void(const UnitStunnedEvent&)>        on_unit_stunned;
+    boost::signals2::signal<void(const MightReducedEvent&)>       on_might_reduced;
+    boost::signals2::signal<void(const UnitsExhaustedEvent&)>     on_units_exhausted;
     boost::signals2::signal<void(const UnitReadiedEvent&)>        on_unit_readied;
     boost::signals2::signal<void(const CardHiddenEvent&)>         on_card_hidden;
     boost::signals2::signal<void(const PlayedFromFacedownEvent&)> on_played_from_facedown;
@@ -484,6 +500,8 @@ public:
     void emit(const StateSettledEvent& e);
     void emit(const ObjectStateChangedEvent& e);
     void emit(const UnitStunnedEvent& e);
+    void emit(const MightReducedEvent& e);
+    void emit(const UnitsExhaustedEvent& e);
     void emit(const UnitReadiedEvent& e);
     void emit(const CardHiddenEvent& e);
     void emit(const PlayedFromFacedownEvent& e);

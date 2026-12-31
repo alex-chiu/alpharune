@@ -88,7 +88,8 @@ TEST_F(DeckFuzz, ASeedIsOneDeck) {
         EXPECT_TRUE(sameDeck(builder_->build(seed), again.build(seed))) << seed;
 }
 
-// Radiance C3 Deploy and Bomb payoffs are in the pool; seed 1's deck changed with them.
+// Radiance C4 added the eight Disarm units and Clanging Sentry to the pool
+// that already held the Bomb token, Show Off, C2 Deploy gear, and C3 payoffs.
 constexpr uint64_t kDeckOfSeedOne = 4735826465986951100ull;
 
 // Pinned: a deck seed in a findings document or a result file means this deck.

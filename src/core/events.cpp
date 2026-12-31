@@ -152,6 +152,18 @@ void EventBus::emit(const UnitStunnedEvent& e) {
     if (holding_) { held_.push_back([this, e] { on_unit_stunned(e); }); return; }
     on_unit_stunned(e);
 }
+void EventBus::emit(const MightReducedEvent& e) {
+    ++activity_;
+    if (quiet_depth_ > 0) return;
+    if (holding_) { held_.push_back([this, e] { on_might_reduced(e); }); return; }
+    on_might_reduced(e);
+}
+void EventBus::emit(const UnitsExhaustedEvent& e) {
+    ++activity_;
+    if (quiet_depth_ > 0) return;
+    if (holding_) { held_.push_back([this, e] { on_units_exhausted(e); }); return; }
+    on_units_exhausted(e);
+}
 void EventBus::emit(const UnitReadiedEvent& e) {
     ++activity_;
     if (quiet_depth_ > 0) return;
@@ -314,6 +326,8 @@ void EventBus::disconnectAll() {
     on_state_settled.disconnect_all_slots();
     on_object_state_changed.disconnect_all_slots();
     on_unit_stunned.disconnect_all_slots();
+    on_might_reduced.disconnect_all_slots();
+    on_units_exhausted.disconnect_all_slots();
     on_unit_readied.disconnect_all_slots();
     on_card_hidden.disconnect_all_slots();
     on_played_from_facedown.disconnect_all_slots();

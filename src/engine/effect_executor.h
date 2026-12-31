@@ -75,6 +75,20 @@ private:
     DeathBatchMark mark_;
 };
 
+/// Friendly units exhausted together ("at the same time"). Declare it around
+/// the exhausts of one action. Nothing is announced until the outermost batch
+/// ends: then each exhaust, then how many of each player's units became
+/// exhausted (CR 144.3.c; Seraphine, Inspiring).
+class ExhaustBatch {
+public:
+    explicit ExhaustBatch(EffectExecutor& executor);
+    ~ExhaustBatch();
+    ExhaustBatch(const ExhaustBatch&) = delete;
+    ExhaustBatch& operator=(const ExhaustBatch&) = delete;
+private:
+    EffectExecutor& executor_;
+};
+
 /// Which parts of a card's cost an effect-driven play still charges
 /// (EffectExecutor::playPayingCost).
 struct EffectPlayCost {
@@ -242,6 +256,8 @@ public:
     void drawCards(PlayerId player, int count);
     void bounceToHand(GameObjectId target);
     void giveTemporaryMight(GameObjectId target, int amount, int minimum = 0);
+    void beginExhaustBatch();
+    void endExhaustBatch();
     void giveTemporaryKeyword(GameObjectId target, Keyword kw, int value);
     /// "<unit> gains [kw value] this combat" for the combat going on at
     /// `battlefield` (GameState::combat_keywords). A second grant of the same
@@ -952,6 +968,9 @@ private:
     AgentChoiceQuery agent_query_;
     mutable Prompt asking_;
     GameObjectId acting_ = kInvalidId;   // ActingFor
+    int exhaust_batch_depth_ = 0;
+    std::vector<GameObjectId> exhaust_batch_units_;
+    std::vector<GameObjectId> exhaust_batch_announced_;
     /// Ask `player` through the engine, naming the prompt (see asking()).
     /// The "ASK_PROMPT:" line is what the play server shows above the options
     /// (it titles a decision from the last "*_PROMPT:" trace line; a card's

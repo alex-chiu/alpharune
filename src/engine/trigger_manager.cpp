@@ -89,6 +89,10 @@ void TriggerManager::subscribe() {
         [this](const ChainItemResolvedEvent&) { state_.left_while_seen.clear(); }));
     connections_.push_back(events_.on_unit_stunned.connect(
         [this](const UnitStunnedEvent& e) { onUnitStunned(e); }));
+    connections_.push_back(events_.on_might_reduced.connect(
+        [this](const MightReducedEvent& e) { onMightReduced(e); }));
+    connections_.push_back(events_.on_units_exhausted.connect(
+        [this](const UnitsExhaustedEvent& e) { onUnitsExhausted(e); }));
     connections_.push_back(events_.on_damage_dealt.connect(
         [this](const DamageDealtEvent& e) { onDamageDealt(e); }));
     connections_.push_back(events_.on_unit_readied.connect(
@@ -119,6 +123,41 @@ TriggerManager::~TriggerManager() {
     for (auto& c : connections_) {
         if (c.connected()) c.disconnect();
     }
+}
+
+void TriggerManager::onMightReduced(const MightReducedEvent& e) {
+    const TriggerEventScope event_scope(state_.chain);
+    if (e.amount <= 0 || !state_.objectExists(e.unit)) return;
+    const auto& unit = state_.getObject(e.unit);
+    if (!unit.isUnit() || !unit.location.has_value()) return;
+    if (unit.controller == e.reducer) return;   // "an enemy unit"
+    std::vector<GameObjectId> watchers;
+    for (auto& [id, obj] : state_.objects.inPlay()) {
+        if (obj.controller != e.reducer) continue;
+        if (obj.card_def_id == kInvalidId) continue;
+        if (!obj.location.has_value() && obj.zone != ZoneType::LegendZone) continue;
+        if (cardFiresOn(card_registry_, obj.card_def_id, TriggerType::WhenYouReduceMightOfAnEnemyUnit))
+            watchers.push_back(id);
+    }
+    for (auto wid : watchers)
+        fireTrigger(wid, e.reducer, 0, TriggerType::WhenYouReduceMightOfAnEnemyUnit, e.unit);
+    checkDelayedAbilities(TriggerType::WhenYouReduceMightOfAnEnemyUnit, e.reducer, e.unit);
+}
+
+void TriggerManager::onUnitsExhausted(const UnitsExhaustedEvent& e) {
+    const TriggerEventScope event_scope(state_.chain);
+    if (e.count < 3) return;
+    std::vector<GameObjectId> watchers;
+    for (auto& [id, obj] : state_.objects.inPlay()) {
+        if (obj.controller != e.player) continue;
+        if (obj.card_def_id == kInvalidId) continue;
+        if (!obj.location.has_value() && obj.zone != ZoneType::LegendZone) continue;
+        if (cardFiresOn(card_registry_, obj.card_def_id, TriggerType::WhenYouExhaustFriendlyUnits))
+            watchers.push_back(id);
+    }
+    for (auto wid : watchers)
+        fireTrigger(wid, e.player, 0, TriggerType::WhenYouExhaustFriendlyUnits);
+    checkDelayedAbilities(TriggerType::WhenYouExhaustFriendlyUnits, e.player, kInvalidId);
 }
 
 void TriggerManager::onUnitStunned(const UnitStunnedEvent& e) {

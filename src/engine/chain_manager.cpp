@@ -4,6 +4,7 @@
 #include "effect_executor.h"
 
 #include "cards/card.h"
+#include "cards/card_helpers.h"
 
 #include <algorithm>
 #include <cassert>
@@ -676,7 +677,7 @@ std::vector<Intent> ChainManager::generateClosedStateActions(
     for (auto card_id : ps.hand) {
         auto& card = state_.getObject(card_id);
         if (!card.isSpell()) continue;
-        if (!card.keywords.has(Keyword::Reaction)) continue;
+        if (!spellHasReactionTiming(state_, player, card)) continue;
 
         // Check affordability via injected callback from GameEngine
         if (can_afford_ && !can_afford_(player, card_id)) continue;
