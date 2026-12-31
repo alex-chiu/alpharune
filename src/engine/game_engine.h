@@ -760,6 +760,11 @@ private:
     void generateTrashReplayActions(PlayerId player, bool action_ok,
                                      bool reaction_ok,
                                      std::vector<Intent>& actions) const;
+    /// Plays of a card in banishment under a "you may play that card"
+    /// permission (Runeblade Anvil). Printed costs; timing as from hand.
+    void generateBanishmentPlayActions(PlayerId player, bool action_ok,
+                                       bool reaction_ok,
+                                       std::vector<Intent>& actions) const;
     /// Plays of permanents that are themselves [Reaction] cards ([Reaction]
     /// units, [Quick-Draw] / [Reaction] gear) at Reaction or Action timing.
     void generateReactionPermanentActions(PlayerId player, IntentType intent_type,

@@ -321,6 +321,13 @@ struct PlayerState {
     };
     std::vector<TrashReplayGrant> trash_replay_grants;
 
+    // "Until your next Ending Phase, you may play that card" (Runeblade Anvil).
+    // The card sits in its owner's banishment; the permission pays the card's
+    // printed costs. The permission ends as this player's Ending Phase begins
+    // (Radiance FAQ 2026-10-26). A grant made during an Ending Phase is not
+    // cleared until that player's next Ending Phase begins.
+    std::vector<GameObjectId> banish_play_grants;
+
     // Karthus, Eternal (and similar): "Your Deathknell effects trigger
     // an additional time." Counted from board via aura recalculation —
     // bumped per controlled Karthus. TriggerManager::onUnitDied adds
