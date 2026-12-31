@@ -390,7 +390,16 @@ public:
     /// 719.3) and emits UnitMovedEvent. No-op if it is already there. Caller is responsible for any contested-status
     /// re-evaluation downstream (cleanup recomputes BF contested flags).
     /// `from_play` is false: this is a card-effect-driven move, not a play.
-    void moveToBattlefield(GameObjectId target, BattlefieldId bf);
+    /// MOVE a unit to a battlefield (CR 421). `performer` is the player who
+    /// performs the move (Radiance Gravity Field: that player pays the move
+    /// tax if they are an opponent of the gear's controller). None: the
+    /// resolving chain item's controller, else the unit's controller.
+    void moveToBattlefield(GameObjectId target, BattlefieldId bf,
+                           PlayerId performer = PlayerId::None);
+    /// What `player` owes to move one or more units to `bf` right now.
+    void moveHereTax(BattlefieldId bf, PlayerId player, int& energy, int& power) const;
+    /// Pay that tax. False if it cannot be paid (the move must not happen).
+    bool payMoveHereTax(PlayerId player, BattlefieldId bf);
     void stunUnit(GameObjectId target);
     /// Stun + attribute to the controller of `stunner_source`. Use this from
     /// card effects so the resulting UnitStunnedEvent identifies the stunner

@@ -220,6 +220,10 @@ enum class TriggerType : uint8_t {
                                  // settles (StateSettledEvent)
     WhenAnOpponentHidesACard,    // delayed abilities only: the other player hid a card;
                                  // triggering_subject = the hidden card
+    WhenFriendlyUnitsAttackHere, // "When one or more friendly units attack here,"
+                                 // (Demacian Standard) — fires on the attacker's
+                                 // permanents at that battlefield; the attacking
+                                 // unit is the subject. triggersOncePerBatch.
 };
 
 // ─── Conditions ─────────────────────────────────────────────────────────────

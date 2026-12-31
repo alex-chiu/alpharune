@@ -1705,12 +1705,49 @@ void EffectExecutor::drawHeldCard(PlayerId player, GameObjectId card, bool seen_
     events_.emit(CardsDrawnEvent{player, 1});
 }
 
-void EffectExecutor::moveToBattlefield(GameObjectId target, BattlefieldId bf) {
+void EffectExecutor::moveHereTax(BattlefieldId bf, PlayerId player, int& energy, int& power) const {
+    energy = 0;
+    power = 0;
+    if (player != PlayerId::Player1 && player != PlayerId::Player2) return;
+    for (const auto& b : state_.battlefields) {
+        if (b.id != bf) continue;
+        energy = b.move_here_tax_energy[playerIndex(player)];
+        power = b.move_here_tax_power[playerIndex(player)];
+        return;
+    }
+}
+
+bool EffectExecutor::payMoveHereTax(PlayerId player, BattlefieldId bf) {
+    int energy = 0, power = 0;
+    moveHereTax(bf, player, energy, power);
+    if (energy <= 0 && power <= 0) return true;
+    if (!canPayWithAdds(player, energy, power, resource::kAnyDomain)) {
+        RIFT_TRACE(events_, "MOVE_TAX: " + std::string(toString(player)) +
+                         " cannot pay to move to BF#" + toString(bf));
+        return false;
+    }
+    if (!payResources(player, energy, power, resource::kAnyDomain)) return false;
+    RIFT_TRACE(events_, "MOVE_TAX: " + std::string(toString(player)) + " pays " +
+                     std::to_string(energy) + " energy and " + std::to_string(power) +
+                     " [A] to move to BF#" + toString(bf));
+    return true;
+}
+
+void EffectExecutor::moveToBattlefield(GameObjectId target, BattlefieldId bf, PlayerId performer) {
     if (!state_.objectExists(target)) return;
     auto& obj = state_.getObject(target);
     // CR 421.1, as in moveToBase.
     if (!onBoard(obj)) return;
     if (*obj.location == LocationId{BattlefieldLocation{bf}}) return;
+    PlayerId mover = performer;
+    if (mover != PlayerId::Player1 && mover != PlayerId::Player2) {
+        if (state_.chain.resuming.has_value() &&
+            (state_.chain.resuming->controller == PlayerId::Player1 ||
+             state_.chain.resuming->controller == PlayerId::Player2))
+            mover = state_.chain.resuming->controller;
+        else
+            mover = obj.controller;
+    }
     // Jagged Cutlass: "can't be moved by enemy spells and abilities."
     if (obj.cant_be_moved_by_enemy && state_.chain.resuming.has_value() &&
         state_.chain.resuming->controller != obj.controller) {
@@ -1722,6 +1759,11 @@ void EffectExecutor::moveToBattlefield(GameObjectId target, BattlefieldId bf) {
     if (obj.cant_move_this_turn && state_.chain.resuming.has_value() &&
         state_.chain.resuming->controller == obj.controller) {
         RIFT_TRACE(events_, "MOVE_BLOCKED: " + obj.name + " can't be moved this turn");
+        return;
+    }
+    if (!payMoveHereTax(mover, bf)) {
+        RIFT_TRACE(events_, "MOVE_BLOCKED: " + obj.name + " is not moved to BF#" +
+                         toString(bf) + " — the move cost was not paid");
         return;
     }
     auto old_loc = obj.location;

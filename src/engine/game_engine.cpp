@@ -5161,6 +5161,21 @@ void GameEngine::executeStandardMove(const Intent& intent) {
         }
     }
 
+    // Gravity Field: pay once for this move of one or more units, before any
+    // unit is exhausted (Radiance FAQ: an unpaid Standard Move is not
+    // attempted, and one that cannot pay is undone, exhaust included).
+    if (std::holds_alternative<BattlefieldLocation>(dest)) {
+        const BattlefieldId dest_bf = std::get<BattlefieldLocation>(dest).id;
+        int tax_e = 0, tax_p = 0;
+        effect_executor_->moveHereTax(dest_bf, intent.player, tax_e, tax_p);
+        if ((tax_e > 0 || tax_p > 0) &&
+            !effect_executor_->payMoveHereTax(intent.player, dest_bf)) {
+            RIFT_TRACE(events_, "MOVE: Standard Move to BF#" + toString(dest_bf) +
+                             " cancelled — the move cost was not paid");
+            return;
+        }
+    }
+
     for (auto unit_id : moving) {
         auto& unit_obj = state_.getObject(unit_id);
         RIFT_TRACE(events_, "MOVE: " + unit_obj.name + " (id=" + toString(unit_id) +
@@ -5617,6 +5632,18 @@ std::vector<Intent> GameEngine::generateLegalActions() const {
     return {};
 }
 
+bool GameEngine::canPayMoveHere(BattlefieldId bf, PlayerId player) const {
+    if (player != PlayerId::Player1 && player != PlayerId::Player2) return true;
+    for (const auto& b : state_.battlefields) {
+        if (b.id != bf) continue;
+        const int energy = b.move_here_tax_energy[playerIndex(player)];
+        const int power = b.move_here_tax_power[playerIndex(player)];
+        if (energy <= 0 && power <= 0) return true;
+        return resource::canPay(state_, player, energy, power, Domain::Count);
+    }
+    return true;
+}
+
 std::vector<LocationId> GameEngine::standardMoveDestinations(const GameObject& unit,
                                                              PlayerId player) const {
     std::vector<LocationId> dests;
@@ -5631,6 +5658,7 @@ std::vector<LocationId> GameEngine::standardMoveDestinations(const GameObject& u
         for (auto& bf : state_.battlefields) {
             // Can't move to BF with units from 2 other players (CR 144.4.a.1)
             // In 1v1, this is never an issue
+            if (!canPayMoveHere(bf.id, player)) continue;
             dests.push_back(BattlefieldLocation{bf.id});
         }
     } else if (unit.isAtBattlefield()) {
@@ -5659,6 +5687,7 @@ std::vector<LocationId> GameEngine::standardMoveDestinations(const GameObject& u
             if (!unit_bf || *unit_bf == bf.id) continue;
             const bool can_move = has_ganking || bf.accepts_any_inbound;
             if (!can_move) continue;
+            if (!canPayMoveHere(bf.id, player)) continue;
             dests.push_back(BattlefieldLocation{bf.id});
         }
     }
@@ -8082,6 +8111,9 @@ void GameEngine::recalculateAuras() {
     // Altar of Blood). Reset here; re-asserted by unit/BF applyPassiveAura.
     for (auto& bf : state_.battlefields) {
         bf.multi_move_tax[0] = bf.multi_move_tax[1] = 0;   // Mageseeker Investigator
+        bf.move_here_tax_energy[0] = bf.move_here_tax_energy[1] = 0;  // Gravity Field
+        bf.move_here_tax_power[0] = bf.move_here_tax_power[1] = 0;
+        bf.facedown_max_occupancy = 1;   // Bandle Tree / Bushwhack Trap raise it
         bf.opp_hidden_unrevealable[0] = bf.opp_hidden_unrevealable[1] = false;
         bf.ignore_tank[0] = bf.ignore_tank[1] = false;   // Dune Surfer
         bf.ignore_deflect_here = false;                  // Heisho

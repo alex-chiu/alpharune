@@ -428,7 +428,7 @@ TEST(FeaturePerspective, TheVectorEndsInZeroPaddingToAMultipleOfSixteenFloats) {
     }
     // The id ranges the constant is sized for.
     EXPECT_EQ(ml::kCardVocabSize, 2048);
-    EXPECT_EQ(ml::kLastRegisteredCardId, 955);
+    EXPECT_EQ(ml::kLastRegisteredCardId, 1123);
     EXPECT_EQ(ml::kRadianceLastCardId - ml::kRadianceFirstCardId + 1, 210);
     EXPECT_EQ(ml::kLegacyLastCardId - ml::kLegacyFirstCardId + 1, 400);
     EXPECT_EQ(ml::kCardVocabSize - ml::kSpareFirstCardId + 1, 483);
@@ -436,8 +436,12 @@ TEST(FeaturePerspective, TheVectorEndsInZeroPaddingToAMultipleOfSixteenFloats) {
 
 // plans/09 item 9.UU1: a test-only card must not take an id a set will
 // register. Every `CardDefId kName = N;` of the test sources is a registered
-// card (N <= 955), sits in the spare range, or is past the id space altogether.
+// card (through Vendetta, or a Radiance card this tree registers), sits in
+// the spare range, or is past the id space altogether. An unregistered
+// Radiance or Legacy id stays reserved.
 TEST(FeaturePerspective, NoTestCardIdSitsInARangeReservedForASet) {
+    CardRegistry registry;
+    registry.loadAll();
     const char* root = std::getenv("RIFTBOUND_ROOT");
     const std::filesystem::path tests = std::filesystem::path(root ? root : "..") / "tests";
     const std::regex id_constant(R"(CardDefId\s+k\w+\s*=\s*(\d+)\s*;)");
@@ -455,7 +459,8 @@ TEST(FeaturePerspective, NoTestCardIdSitsInARangeReservedForASet) {
             ++constants;
             if (n >= ml::kSpareFirstCardId && n <= ml::kCardVocabSize) ++spare;
             else if (n > ml::kCardVocabSize) ++outside;   // no slot anywhere: collides with nothing
-            else if (n > ml::kLastRegisteredCardId)
+            else if (n > 955 && n < ml::kSpareFirstCardId &&
+                     registry.get(CardDefId::fromRaw(static_cast<uint32_t>(n))) == nullptr)
                 offenders += " " + entry.path().filename().string() + ":" + std::to_string(n);
         }
     }

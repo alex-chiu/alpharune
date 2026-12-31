@@ -88,6 +88,7 @@ TEST_F(DeckFuzz, ASeedIsOneDeck) {
         EXPECT_TRUE(sameDeck(builder_->build(seed), again.build(seed))) << seed;
 }
 
+// Radiance Show Off and C2 Deploy gear are both in the pool; seed 1's deck changed with them.
 constexpr uint64_t kDeckOfSeedOne = 2025428028545663071ull;
 
 // Pinned: a deck seed in a findings document or a result file means this deck.
@@ -125,7 +126,12 @@ TEST_F(DeckFuzz, EveryLegalCardIsInSomeSeedsDeck) {
     EXPECT_EQ(builder_->reachable().size() + builder_->unreachable().size(), db_->size());
     for (const auto& [id, why] : builder_->unreachable()) {
         const CardDef& def = db_->get(id);
-        EXPECT_TRUE(def.banned || def.isTokenCard())
+        // A Signature card whose legend is not in the pool yet (Demacian
+        // Standard, Jarvan IV) is constructed-legal and in no deck.
+        const bool signature_without_legend =
+            def.super_type == SuperType::Signature &&
+            why == "Signature card of no usable legend";
+        EXPECT_TRUE(def.banned || def.isTokenCard() || signature_without_legend)
             << def.name << " (" << id.raw() << ") is legal and in no deck: " << why;
         EXPECT_FALSE(seen.count(id)) << def.name;
     }
