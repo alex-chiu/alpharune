@@ -230,6 +230,8 @@ enum class TriggerType : uint8_t {
     WhenYouExhaustFriendlyUnits, // "When you exhaust three or more friendly units at the
                                  // same time" (Seraphine, Inspiring); the count rides in
                                  // the event the trigger manager reads
+    WhenIBecomeExhausted,        // "When this become exhausted," (Resplendent Rostrum) —
+                                 // fires on the object itself when it is exhausted
 };
 
 // ─── Conditions ─────────────────────────────────────────────────────────────
@@ -324,6 +326,7 @@ struct ActivationCost {
     // gear"): 0 = any card, else 1 + static_cast<int>(CardType).
     int discard_type_filter = 0;
     bool kill_friendly_unit = false; // "Kill a friendly unit" as a cost (Escaped Grayback)
+    bool kill_friendly_gear = false; // "Kill a friendly gear" as a cost (Whirling Twirligig)
     // "Banish this" as a cost (The Zero Drive): the source is banished as the
     // ability is activated, so it is gone before anyone can respond. A source
     // that is not on the board cannot pay it.

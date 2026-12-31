@@ -976,6 +976,10 @@ public:
         return true;
     }
     virtual bool payEquipExtraCost(CardContext& /*ctx*/, GameObjectId /*unit*/) { return true; }
+    /// "[Equip] — [A] or exhaust a friendly unit" (Blade of the Exile): the
+    /// extra cost is an alternative to the declared Energy / Power, not an
+    /// addition. Either half being payable is enough to offer the Equip.
+    virtual bool equipExtraCostIsAlternative() const { return false; }
     /// Called once this gear has been attached to `unit` by paying its Equip
     /// cost (the Equip ability, or Weaponmaster).
     virtual void onEquipped(CardContext& /*ctx*/, GameObjectId /*unit*/) {}

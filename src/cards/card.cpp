@@ -1340,22 +1340,44 @@ bool Card::canPayEquip(const GameState& state, PlayerId controller, GameObjectId
     }
     const EquipCost cost = netEquipCost(state, controller, gear, unit, terms);
     if (!cost.valid) return false;                       // CR 821.1.c.4
-    if (!resource::canPay(state, controller, cost.energy, cost.power,
-                          cost.power_any_domain ? Domain::Count : cost.power_domain,
-                          SpendFor::Gear))
-        return false;
-    return canPayEquipExtraCost(state, controller, gear, unit);
+    const bool resources_ok = resource::canPay(
+        state, controller, cost.energy, cost.power,
+        cost.power_any_domain ? Domain::Count : cost.power_domain, SpendFor::Gear);
+    const bool extra_ok = canPayEquipExtraCost(state, controller, gear, unit);
+    if (equipExtraCostIsAlternative()) return resources_ok || extra_ok;
+    if (!resources_ok) return false;
+    return extra_ok;
 }
 
 bool Card::payEquipAndAttach(CardContext& ctx, GameObjectId unit, const EquipTerms& terms) {
     if (!canPayEquip(ctx.state, ctx.controller, ctx.source, unit, terms)) return false;
     const EquipCost cost = netEquipCost(ctx.state, ctx.controller, ctx.source, unit, terms);
-    if (!ctx.executor.payResources(ctx.controller, cost.energy, cost.power,
-                                   resource::maskOf(cost.power_any_domain ? Domain::Count
-                                                                          : cost.power_domain),
-                                   SpendFor::Gear))
-        return false;
-    if (!payEquipExtraCost(ctx, unit)) return false;
+    if (equipExtraCostIsAlternative()) {
+        const bool resources_ok = resource::canPay(
+            ctx.state, ctx.controller, cost.energy, cost.power,
+            cost.power_any_domain ? Domain::Count : cost.power_domain, SpendFor::Gear);
+        const bool extra_ok = canPayEquipExtraCost(ctx.state, ctx.controller, ctx.source, unit);
+        bool use_extra = extra_ok && !resources_ok;
+        if (resources_ok && extra_ok)
+            use_extra = ctx.executor.chooseValueNow(
+                ctx.controller, {"Pay the Equip Power cost", "Exhaust a friendly unit"},
+                "Blade of the Exile: Equip cost") == 1;
+        if (use_extra) {
+            if (!payEquipExtraCost(ctx, unit)) return false;
+        } else if (!ctx.executor.payResources(ctx.controller, cost.energy, cost.power,
+                       resource::maskOf(cost.power_any_domain ? Domain::Count
+                                                              : cost.power_domain),
+                       SpendFor::Gear)) {
+            return false;
+        }
+    } else {
+        if (!ctx.executor.payResources(ctx.controller, cost.energy, cost.power,
+                                       resource::maskOf(cost.power_any_domain ? Domain::Count
+                                                                              : cost.power_domain),
+                                       SpendFor::Gear))
+            return false;
+        if (!payEquipExtraCost(ctx, unit)) return false;
+    }
     // The extra cost may have removed either end ("Kill a friendly unit").
     if (!equipEndsOnBoard(ctx.state, ctx.source, unit)) return false;
     // EffectExecutor::attachGear takes an attached Equipment off its old
@@ -1368,6 +1390,21 @@ bool Card::payEquipAndAttach(CardContext& ctx, GameObjectId unit, const EquipTer
 bool Card::payEquip(CardContext& ctx, GameObjectId unit, const EquipTerms& terms) {
     if (!canPayEquip(ctx.state, ctx.controller, ctx.source, unit, terms)) return false;
     const EquipCost cost = netEquipCost(ctx.state, ctx.controller, ctx.source, unit, terms);
+    if (equipExtraCostIsAlternative()) {
+        const bool resources_ok = resource::canPay(
+            ctx.state, ctx.controller, cost.energy, cost.power,
+            cost.power_any_domain ? Domain::Count : cost.power_domain, SpendFor::Gear);
+        const bool extra_ok = canPayEquipExtraCost(ctx.state, ctx.controller, ctx.source, unit);
+        bool use_extra = extra_ok && !resources_ok;
+        if (resources_ok && extra_ok)
+            use_extra = ctx.executor.chooseValueNow(
+                ctx.controller, {"Pay the Equip Power cost", "Exhaust a friendly unit"},
+                "Blade of the Exile: Equip cost") == 1;
+        if (use_extra) return payEquipExtraCost(ctx, unit);
+        return ctx.executor.payResources(ctx.controller, cost.energy, cost.power,
+            resource::maskOf(cost.power_any_domain ? Domain::Count : cost.power_domain),
+            SpendFor::Gear);
+    }
     if (!ctx.executor.payResources(ctx.controller, cost.energy, cost.power,
                                    resource::maskOf(cost.power_any_domain ? Domain::Count
                                                                           : cost.power_domain),

@@ -997,6 +997,18 @@ void register_card_1091(CardRegistry&);
 void register_card_1097(CardRegistry&);
 void register_card_1111(CardRegistry&);
 void register_card_1123(CardRegistry&);
+void register_card_967(CardRegistry&);
+void register_card_977(CardRegistry&);
+void register_card_990(CardRegistry&);
+void register_card_994(CardRegistry&);
+void register_card_1001(CardRegistry&);
+void register_card_1019(CardRegistry&);
+void register_card_1024(CardRegistry&);
+void register_card_1026(CardRegistry&);
+void register_card_1044(CardRegistry&);
+void register_card_1066(CardRegistry&);
+void register_card_1078(CardRegistry&);
+void register_card_1105(CardRegistry&);
 
 void registerAllCards(CardRegistry& registry) {
     register_card_1(registry);
@@ -1992,6 +2004,18 @@ void registerAllCards(CardRegistry& registry) {
     register_card_1097(registry);
     register_card_1111(registry);
     register_card_1123(registry);
+    register_card_967(registry);
+    register_card_977(registry);
+    register_card_990(registry);
+    register_card_994(registry);
+    register_card_1001(registry);
+    register_card_1019(registry);
+    register_card_1024(registry);
+    register_card_1026(registry);
+    register_card_1044(registry);
+    register_card_1066(registry);
+    register_card_1078(registry);
+    register_card_1105(registry);
 }
 
 } // namespace riftbound

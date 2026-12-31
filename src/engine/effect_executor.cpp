@@ -2161,11 +2161,12 @@ void EffectExecutor::exhaustObject(GameObjectId target) {
     // A ready unit that becomes exhausted. Together with the rest of an open
     // batch, or alone. Announcements of a batch wait until the batch ends.
     if (exhaust_batch_depth_ > 0) {
-        exhaust_batch_announced_.push_back(target);
+        if (was_ready) exhaust_batch_announced_.push_back(target);
         if (was_ready && obj.isUnit()) exhaust_batch_units_.push_back(target);
         return;
     }
-    events_.emit(ObjectStateChangedEvent{target, "exhausted"});
+    // "When this become exhausted" is the change from ready to exhausted.
+    if (was_ready) events_.emit(ObjectStateChangedEvent{target, "exhausted"});
     if (was_ready && obj.isUnit())
         events_.emit(UnitsExhaustedEvent{obj.controller, 1});
 }

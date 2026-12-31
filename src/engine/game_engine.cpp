@@ -1387,6 +1387,12 @@ void GameEngine::endingStep() {
     events_.emit(PhaseChangedEvent{old_phase, TurnPhase::EndingStep,
                                     state_.turn.turn_player});
 
+    // "Until your next Ending Phase" (Runeblade Anvil; FAQ 2026-10-26): the
+    // permission ends as this player's Ending Phase begins. A grant made
+    // during this Ending Phase is added after this clear, so it lasts until
+    // the next Ending Phase of this player begins.
+    state_.player(state_.turn.turn_player).banish_play_grants.clear();
+
     // CR 423.1.a.2 — Stunned units lose Stunned at the beginning of the
     // NEXT Ending Step (i.e., this one). Phase 6q+ correction: previously
     // cleared in expirationStep which is the wrong CR step.
@@ -2887,6 +2893,10 @@ bool GameEngine::payAndQueueAbility(const Intent& intent) {
     if (act_cost.kill_friendly_unit && !intent.targets.empty() &&
         state_.objectExists(intent.targets[0]))
         killUnit(intent.targets[0]);
+    // "Kill a friendly gear" as a cost: the chosen gear rides in targets.
+    if (act_cost.kill_friendly_gear && !intent.targets.empty() &&
+        state_.objectExists(intent.targets[0]))
+        effect_executor_->killObject(intent.targets[0]);
     // Energy (+ Power): the shared resource path (floating pool, runes, and
     // [Add] Reactions while paying, CR 430.3).
     if (act_cost.power > 0 || act_cost.energy > 0) {
@@ -3648,6 +3658,8 @@ bool GameEngine::prePlayProbe(PlayerId player, GameObjectId card_id,
         auto& ps = state_.player(player);
         ps.hand.erase(std::remove(ps.hand.begin(), ps.hand.end(), card_id), ps.hand.end());
         ps.trash.erase(std::remove(ps.trash.begin(), ps.trash.end(), card_id), ps.trash.end());
+        ps.banishment.erase(std::remove(ps.banishment.begin(), ps.banishment.end(), card_id),
+                            ps.banishment.end());
         forgetPlayPayments(player, card_id);
         // The same id every time: the counter is part of the copied state.
         pre.id = state_.chain.allocateId();
@@ -3710,6 +3722,15 @@ void GameEngine::executePlayCard(const Intent& intent) {
         }
     }
     forgetPlayPayments(intent.player, intent.card);   // a new play: nothing is paid yet
+    if (intent.play_source == Intent::PlaySource::Banishment) {
+        const auto& grants = ps.banish_play_grants;
+        if (card.zone != ZoneType::Banishment ||
+            std::find(grants.begin(), grants.end(), intent.card) == grants.end()) {
+            RIFT_TRACE(events_, "PLAY_BLOCKED: " + card.name +
+                             " has no Runeblade Anvil permission to be played from banishment");
+            return;
+        }
+    }
     // Where the card is played from. The Chosen Champion's play intent is the
     // hand play's (the generator lists it with the hand's units, CR 420.1.a),
     // but it is not from the hand: "from anywhere other than your hand"
@@ -3740,6 +3761,13 @@ void GameEngine::executePlayCard(const Intent& intent) {
         auto& owner_trash = state_.player(card.owner).trash;
         auto it = std::find(owner_trash.begin(), owner_trash.end(), intent.card);
         if (it != owner_trash.end()) owner_trash.erase(it);
+    } else if (intent.play_source == Intent::PlaySource::Banishment &&
+               card.zone == ZoneType::Banishment) {
+        auto& owner_banish = state_.player(card.owner).banishment;
+        auto it = std::find(owner_banish.begin(), owner_banish.end(), intent.card);
+        if (it != owner_banish.end()) owner_banish.erase(it);
+        auto& grants = state_.player(intent.player).banish_play_grants;
+        grants.erase(std::remove(grants.begin(), grants.end(), intent.card), grants.end());
     }
 
     // Pay the card's cost (CR 357). Surface the play_source via a
@@ -4170,6 +4198,15 @@ void GameEngine::executePlaySpell(const Intent& intent) {
         intent.play_source == Intent::PlaySource::Trash && intent.use_alt_play_cost;
     auto& ps = state_.player(intent.player);
     auto& card = state_.getObject(intent.card);
+    if (intent.play_source == Intent::PlaySource::Banishment) {
+        const auto& grants = ps.banish_play_grants;
+        if (card.zone != ZoneType::Banishment ||
+            std::find(grants.begin(), grants.end(), intent.card) == grants.end()) {
+            RIFT_TRACE(events_, "SPELL_BLOCKED: " + card.name +
+                             " has no Runeblade Anvil permission to be played from banishment");
+            return;
+        }
+    }
     forgetPlayPayments(intent.player, intent.card);   // a new play: nothing is paid yet
     spell_play_first_new_item_ = state_.chain.next_id;   // CR 354: on the chain from here on
     if (!events_.logging()) {
@@ -4194,6 +4231,13 @@ void GameEngine::executePlaySpell(const Intent& intent) {
         // Trash-replay (Death from Below): play the spell straight out of trash.
         auto it = std::find(ps.trash.begin(), ps.trash.end(), intent.card);
         if (it != ps.trash.end()) ps.trash.erase(it);
+    } else if (intent.play_source == Intent::PlaySource::Banishment &&
+               card.zone == ZoneType::Banishment) {
+        auto& owner_banish = state_.player(card.owner).banishment;
+        auto it = std::find(owner_banish.begin(), owner_banish.end(), intent.card);
+        if (it != owner_banish.end()) owner_banish.erase(it);
+        auto& grants = ps.banish_play_grants;
+        grants.erase(std::remove(grants.begin(), grants.end(), intent.card), grants.end());
     }
 
     std::vector<GameObjectId> play_targets = intent.targets;
@@ -5859,6 +5903,8 @@ std::vector<Intent> GameEngine::generateMainPhaseActions(PlayerId player) const 
                               actions);
         generateTrashReplayActions(player, /*action_ok=*/true, /*reaction_ok=*/true,
                                     actions);
+        generateBanishmentPlayActions(player, /*action_ok=*/true, /*reaction_ok=*/true,
+                                      actions);
     }
 
     // Activate abilities on gear/legends/units ([E]: abilities)
@@ -5966,6 +6012,8 @@ std::vector<Intent> GameEngine::generateShowdownActions(PlayerId player) const {
                               actions);
         generateTrashReplayActions(player, /*action_ok=*/true, /*reaction_ok=*/true,
                                     actions);
+        generateBanishmentPlayActions(player, /*action_ok=*/true, /*reaction_ok=*/true,
+                                      actions);
     }
 
     // Ambush: play units with [Ambush] during showdowns — from the hand or
@@ -6146,6 +6194,8 @@ std::vector<Intent> GameEngine::generateClosedStateActions(
                               actions);
         generateTrashReplayActions(player, /*action_ok=*/false, /*reaction_ok=*/true,
                                     actions);
+        generateBanishmentPlayActions(player, /*action_ok=*/false, /*reaction_ok=*/true,
+                                      actions);
     }
 
     // [Reaction] permanents: units that are themselves [Reaction] cards, and
@@ -6827,6 +6877,82 @@ void GameEngine::generateTrashReplayActions(PlayerId player, bool action_ok,
             for (auto& tset : spellTargetSets(spell_card, state_, player, req, legal_targets))
                 if (affordable(tset)) make(intent_type, std::move(tset), std::nullopt);
         }
+    }
+}
+
+void GameEngine::generateBanishmentPlayActions(PlayerId player, bool action_ok,
+                                                bool reaction_ok,
+                                                std::vector<Intent>& actions) const {
+    auto& ps = state_.player(player);
+    if (ps.banish_play_grants.empty() || ps.cant_play_cards_this_turn) return;
+
+    for (const GameObjectId grant_card : ps.banish_play_grants) {
+        if (grant_card == kInvalidId || !state_.objectExists(grant_card)) continue;
+        auto& card = state_.getObject(grant_card);
+        if (card.zone != ZoneType::Banishment) continue;
+        if (card.card_def_id == kInvalidId) continue;
+        if (card.isSpell() && ps.cant_play_spells_this_turn) continue;
+        if (!card.isSpell() && !card.isUnit() && !card.isGear()) continue;
+        if (!passesPlayGates(player, grant_card)) continue;
+        if (!canAfford(player, grant_card)) continue;
+
+        auto make = [&](IntentType type, std::optional<LocationId> where) {
+            Intent play;
+            play.type = type;
+            play.player = player;
+            play.card = grant_card;
+            play.play_source = Intent::PlaySource::Banishment;
+            play.play_location = where;
+            actions.push_back(play);
+        };
+
+        if (!card.isSpell()) {
+            const Card* cc = card_registry_.get(card.card_def_id);
+            const bool reaction_perm =
+                card.hasKeyword(Keyword::QuickDraw) || card.hasKeyword(Keyword::Reaction) ||
+                (cc && cc->hasReactionTiming());
+            if (!state_.turn.isNeutralOpen()) {
+                if (!reaction_perm) continue;
+                if (!(action_ok || reaction_ok)) continue;
+            }
+            IntentType type = IntentType::PlayCard;
+            if (state_.turn.isShowdownOpen()) type = IntentType::PlayActionCard;
+            else if (state_.turn.isClosedState()) type = IntentType::PlayReaction;
+            if (card.isGear() && card.hasKeyword(Keyword::Deploy)) {
+                for (const auto& bf : state_.battlefields)
+                    make(type, LocationId{BattlefieldLocation{bf.id}});
+                continue;
+            }
+            make(type, LocationId{BaseLocation{player}});
+            if (!card.isUnit() || ps.units_play_base_only) continue;
+            for (const auto& bf : state_.battlefields) {
+                if (!unitPlayableAt(cc, player, bf, &card)) continue;
+                make(type, LocationId{BattlefieldLocation{bf.id}});
+            }
+            continue;
+        }
+
+        bool has_action = card.keywords.has(Keyword::Action);
+        bool has_reaction = spellHasReactionTiming(state_, player, card);
+        if (has_reaction) has_action = true;
+        bool allowed = false;
+        if (state_.turn.isNeutralOpen()) {
+            allowed = true;
+        } else if (state_.turn.isShowdownOpen()) {
+            allowed = has_action || has_reaction;
+        } else if (state_.turn.isClosedState()) {
+            allowed = has_reaction && reaction_ok;
+        } else {
+            if (action_ok && has_action) allowed = true;
+            if (reaction_ok && has_reaction) allowed = true;
+        }
+        if (!allowed) continue;
+        Card* spell_card = card_registry_.get(card.card_def_id);
+        if (spell_card && !spell_card->hasLegalTargets(state_, player, card_db_)) continue;
+        IntentType intent_type = IntentType::PlayCard;
+        if (state_.turn.isShowdownOpen()) intent_type = IntentType::PlayActionCard;
+        else if (state_.turn.isClosedState()) intent_type = IntentType::PlayReaction;
+        make(intent_type, std::nullopt);
     }
 }
 
