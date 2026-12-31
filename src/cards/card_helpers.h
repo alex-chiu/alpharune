@@ -472,13 +472,21 @@ inline GameObjectId createGoldExhausted(CardContext& ctx) {
 // CR 187.12: a domainless gear token with [Deploy] and "[Deathknell][>] Deal 2
 // to an enemy unit here and kill all other Bombs you control here." Deploy
 // gear is created only at a battlefield (CR 830.1.b).
-inline GameObjectId createBombToken(CardContext& ctx, LocationId location) {
+inline bool isBombToken(const GameObject& obj) {
+    if (obj.card_def_id == kBombGearCardDefId) return true;
+    if (obj.name.get() == "Bomb") return true;
+    for (const auto& tag : obj.tags)
+        if (tag == "Bomb") return true;
+    return false;
+}
+inline GameObjectId createBombToken(CardContext& ctx, LocationId location,
+                                    const std::vector<LocationId>& location_choices = {}) {
     KeywordSet kws;
     kws.set(Keyword::Deploy);
     kws.set(Keyword::Deathknell);
     return ctx.executor.createToken(ctx.controller, CardType::Gear, "Bomb",
                                     /*might=*/0, /*tags=*/{"Bomb"}, kws, location,
-                                    /*enter_ready=*/false, {},
+                                    /*enter_ready=*/false, location_choices,
                                     kBombGearCardDefId);
 }
 
@@ -1679,6 +1687,86 @@ inline int pickBattlefield(Card& card, CardContext& ctx, const std::string& labe
     }
     if (n == 0) return card.pickMode(ctx, label, 1, {}, 0u, where, PromptKind::Target);   // -2
     return card.pickMode(ctx, label, n, labels, mask, where, PromptKind::Target);
+}
+
+/// Ask one of `dests` (moveDests / tokenPlayDests codes) and keep the answer
+/// in `resume_data[slot]` / `[slot+1]`. Unlike Card::pickMode this can sit
+/// beside a mode or a move destination in the same callback: Satchel Charge
+/// moves a unit (pickMode) and then plays a Bomb (its own location).
+/// Returns the code, -1 while the agent is deciding, -2 with nowhere to go.
+inline int pickCodedDest(CardContext& ctx, const std::string& label,
+                         const std::vector<int>& dests, size_t slot,
+                         std::source_location where = std::source_location::current()) {
+    auto& ri_opt = ctx.state.chain.resuming;
+    if (!ri_opt.has_value()) return dests.empty() ? -2 : dests.front();
+    auto& ri = *ri_opt;
+    while (ri.resume_data.size() < slot + 2) ri.resume_data.push_back(0);
+    if (ri.resume_data[slot] == 2) return ri.resume_data[slot + 1];
+    auto store = [&](int d) {
+        ri.resume_data[slot] = 2;
+        ri.resume_data[slot + 1] = d;
+        if (d < 0) Card::nothingToDecide(ri);
+        return d;
+    };
+    if (ri.resume_data[slot] == 1) {
+        auto picked = ctx.executor.takeChoice();
+        if (picked.has_value()) {
+            for (int d : dests)
+                if (picked->chosen_value == d) return store(d);
+        }
+        return store(dests.empty() ? -2 : dests.front());
+    }
+    if (dests.empty()) return store(-2);
+    if (dests.size() == 1) return store(dests.front());
+    std::vector<Intent> options;
+    for (int d : dests) {
+        Intent i;
+        i.type = IntentType::MakeChoice;
+        i.player = ctx.controller;
+        i.chosen_value = d;
+        i.choice_label = destLabel(d);
+        options.push_back(std::move(i));
+    }
+    ctx.executor.requestChoice(ctx.controller, std::move(options), label,
+                               PromptKind::Location, where);
+    ri.resume_data[slot] = 1;
+    return -1;
+}
+
+/// Where a Bomb (Deploy gear) an effect plays may go: every battlefield, or
+/// the facedown battlefield when the source was played from hidden
+/// (CR 811.1.d, 830.1.b). Codes as tokenPlayDests: 1 + i = battlefield i.
+inline std::vector<int> bombPlayDests(const CardContext& ctx) {
+    const HiddenBinding bind = hiddenBinding(ctx.state, ctx.source);
+    std::vector<int> out;
+    for (const auto& bf : ctx.state.battlefields) {
+        if (bind.bound && (!bind.bf.has_value() || *bind.bf != bf.id)) continue;
+        out.push_back(1 + static_cast<int>(bf.id.raw()));
+    }
+    return out;
+}
+inline std::vector<LocationId> bombPlayLocations(const CardContext& ctx) {
+    std::vector<LocationId> out;
+    for (int d : bombPlayDests(ctx)) out.push_back(destLocation(ctx.controller, d));
+    return out;
+}
+/// Ask where a Bomb goes. Uses resume_data slots 20–21 so it composes with
+/// pickMode / pickTarget / selectSeveral. -1 waiting, -2 nowhere.
+inline int pickBombDest(CardContext& ctx, const std::string& label,
+                        std::source_location where = std::source_location::current()) {
+    return pickCodedDest(ctx, label, bombPlayDests(ctx), /*slot=*/20, where);
+}
+/// Play `count` Bomb tokens to one battlefield the controller chooses.
+/// The location is asked as the tokens are played (CR 420.3.b). Returns
+/// false while the agent is deciding or when there is nowhere to play them.
+inline bool playBombTokens(CardContext& ctx, int count, const std::string& label) {
+    if (count <= 0) return true;
+    const int dest = pickBombDest(ctx, label);
+    if (dest < 0) return false;
+    const LocationId loc = destLocation(ctx.controller, dest);
+    const auto choices = bombPlayLocations(ctx);
+    for (int i = 0; i < count; ++i) createBombToken(ctx, loc, choices);
+    return true;
 }
 
 /// "Move a unit" with no destination printed: ask ctx.controller where `u`

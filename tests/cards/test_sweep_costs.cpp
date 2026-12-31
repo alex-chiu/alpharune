@@ -2353,6 +2353,8 @@ TEST_F(SweepCostsTest, FinalizePassSpellDeclarationsMatchTheirPickLists) {
                "Disempower an Empowered unit (empower it at end of turn)"}},
         {606, {"Counter a spell", "Play four Bird tokens"}},                 // Flurry of Feathers
         {665, {"Recycle up to 3 from opponent's trash", "Draw 1"}},          // Disposal Order
+        {988, {"Move a friendly gear with Deploy to a battlefield",          // Command: Attack
+               "Look at the top 5 of your Main Deck"}},
     };
     std::map<CardDefId, std::set<std::string>> labels_seen;
     const GameState blank = state;
@@ -2393,6 +2395,13 @@ TEST_F(SweepCostsTest, FinalizePassSpellDeclarationsMatchTheirPickLists) {
         addUnit(P2, kInvalidId, 5, 1);
         addUnit(P2, kInvalidId, 3);
         addGear(P2);
+        if (id == 988) {
+            // Command: Attack's move mode needs a friendly gear with Deploy
+            // that can go to a battlefield. Long Sword is not Deploy.
+            auto banner = addGear(P1, 957);
+            o(banner).location = BattlefieldLocation{BattlefieldId::fromRaw(0)};
+            o(banner).zone = ZoneType::BattlefieldZone;
+        }
         if (board == 1) {
             // Empowered units on both sides.
             o(mine[1].first).empowered = 1;
@@ -2499,7 +2508,7 @@ TEST_F(SweepCostsTest, FinalizePassSpellDeclarationsMatchTheirPickLists) {
                 << card_db.get(id).name << " (" << id << "): mode \"" << label
                 << "\" was never offered on the test boards";
     }
-    // And those six are all the modal ones: the spells among them whose
+    // And those seven are all the modal ones: the spells among them whose
     // text says "Choose one".
     for (CardDefId id : spells)
         EXPECT_EQ(card_db.get(id).ability_text.find("Choose one") != std::string::npos,

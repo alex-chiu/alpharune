@@ -6021,6 +6021,9 @@ std::vector<Intent> GameEngine::generateShowdownActions(PlayerId player) const {
     // [Reaction] permanents: Reaction includes Action's permissions (CR 813.1.b).
     generateReactionPermanentActions(player, IntentType::PlayActionCard, actions);
 
+    // Deploy gear with [Action]: printed, or granted while Jarvan IV is in play.
+    generateActionDeployGearActions(player, actions);
+
     // Hidden cards have [Reaction] from the turn after they were hidden
     // (CR 811.1.b), and [Reaction] includes [Action] timing (CR 813.1.b).
     generateHiddenPlayActions(player, IntentType::PlayActionCard, actions);
@@ -6046,6 +6049,32 @@ std::vector<std::vector<GameObjectId>> spellTargetSets(
 // played (CR 813.3.a); gear goes to the base, and [Quick-Draw] gear (which has
 // [Reaction], CR 819.1.b) is attached by the keyword's triggered ability once
 // it is played (CR 819.1.a, 819.1.d; keyword_abilities, QuickDrawAbility).
+void GameEngine::generateActionDeployGearActions(PlayerId player,
+                                                 std::vector<Intent>& actions) const {
+    const auto& ps = state_.player(player);
+    if (ps.cant_play_cards_this_turn) return;
+    for (auto card_id : ps.hand) {
+        const auto& card = state_.getObject(card_id);
+        if (!card.isGear() || !card.hasKeyword(Keyword::Deploy)) continue;
+        const Card* card_obj = card.card_def_id != kInvalidId
+            ? card_registry_.get(card.card_def_id) : nullptr;
+        const bool already_reaction = card.hasKeyword(Keyword::QuickDraw) ||
+            (card_obj && card_obj->hasReactionTiming());
+        if (already_reaction) continue;   // generateReactionPermanentActions offered it
+        const bool action = card.hasKeyword(Keyword::Action) || ps.deploy_gear_have_action;
+        if (!action) continue;
+        if (!canAfford(player, card_id)) continue;
+        for (const auto& bf : state_.battlefields) {
+            Intent play;
+            play.type = IntentType::PlayActionCard;
+            play.player = player;
+            play.card = card_id;
+            play.play_location = BattlefieldLocation{bf.id};
+            actions.push_back(play);
+        }
+    }
+}
+
 void GameEngine::generateReactionPermanentActions(PlayerId player, IntentType intent_type,
                                                    std::vector<Intent>& actions) const {
     const auto& ps = state_.player(player);
@@ -8079,6 +8108,8 @@ void GameEngine::recalculateAuras() {
         auto& ps = state_.player(pid);
         ps.deathknell_double_count = 0;
         ps.bonus_damage_dealt = 0;   // Annie, Fiery
+        ps.gear_ability_bonus_damage = 0;  // Ziggs, Short-Fused
+        ps.deploy_gear_have_action = false; // Jarvan IV, Martial Paragon
         ps.cannot_gain_points = false; // Tianna Crownguard
         ps.grant_friendly_units_open_bf = false; // Miss Fortune, Buccaneer
         ps.grant_units_lone_enemy_bf = false;    // Arachnoid Horror

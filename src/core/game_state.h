@@ -180,6 +180,8 @@ struct PlayerState {
     // cards' applyPassiveAura — default = no effect):
     bool cannot_gain_points = false; // Tianna Crownguard ("opponents can't gain points")
     int bonus_damage_dealt = 0;      // Annie, Fiery ("your spells/abilities deal +N")
+    int gear_ability_bonus_damage = 0; // Ziggs, Short-Fused ("abilities of friendly gear deal +N")
+    bool deploy_gear_have_action = false; // Jarvan IV, Martial Paragon ("your gear with Deploy have Action")
     bool grant_friendly_units_open_bf = false; // Miss Fortune, Buccaneer ("friendly units may be played to open battlefields")
     // "Friendly units can be played to an occupied battlefield if an enemy unit
     // is alone there" (Arachnoid Horror): read by the unit-play generator for

@@ -326,11 +326,16 @@ TEST_F(ObserverViewGames, EachDerivedFactIsWhatTheEngineUsesForItsRules) {
                     problem(where + ": lethal differs from EffectExecutor::damageKills");
                 lethal += f.lethal;
                 // A designation exactly while its battlefield's combat is on (CR 323.2).
+                // Cleanup is what writes the designation, and no Cleanup runs
+                // while a chain item is resolving (CR 321). Satchel Charge
+                // moves a unit and then asks where the Bomb goes, so a moved
+                // unit can still carry the designation of the battlefield it left.
                 const auto bf = o.battlefieldId();
                 const bool in_combat = bf.has_value() && s.battlefields[*bf].combat_in_progress;
-                if ((f.designation != CombatDesignation::None) != in_combat)
+                const bool resolving = s.chain.resuming.has_value();
+                if (!resolving && (f.designation != CombatDesignation::None) != in_combat)
                     problem(where + ": a designation outside a combat, or none in one");
-                if (in_combat) {
+                if (!resolving && in_combat) {
                     ++designated;
                     const auto& b = s.battlefields[*bf];
                     const bool attacking = b.attacker.has_value() && o.controller == *b.attacker;
