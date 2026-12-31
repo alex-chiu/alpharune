@@ -618,12 +618,21 @@ void TriggerManager::announceUnitPlayed(GameObjectId unit, PlayerId player) {
     // "When a friendly unit is played this turn, ..." (Rally the Troops).
     checkDelayedAbilities(TriggerType::WhenYouPlayAUnit, player, unit);
 
+    // Firelights' Hideout: the next unit this player plays has [Accelerate].
+    // Consumed by this play whether or not they pay for it.
+    if (state_.objectExists(unit) && state_.getObject(unit).isUnit())
+        state_.player(player).next_unit_has_accelerate = false;
+
     // Battlefield cards with "When you play a unit here" (e.g. Star Spring).
     // Fire only on the battlefield the just-played unit landed at.
     if (state_.objectExists(unit)) {
-        if (auto played_bf = state_.getObject(unit).battlefieldId())
+        if (auto played_bf = state_.getObject(unit).battlefieldId()) {
+            for (auto& bf : state_.battlefields)
+                if (bf.id == *played_bf)
+                    bf.unit_or_gear_plays_this_turn[playerIndex(player)]++;
             fireBattlefieldTriggers(TriggerType::WhenYouPlayAUnit, player, *played_bf,
                                     /*subject=*/unit);
+        }
     }
 
     // "When an opponent plays a unit" — the other player's cards in play; the
@@ -678,6 +687,15 @@ void TriggerManager::onTokenCreated(const TokenCreatedEvent& e) {
         }
         for (auto& [id, t] : fires)
             fireTrigger(id, state_.getObject(id).controller, 0, t, /*subject=*/e.object);
+        if (state_.objectExists(e.object)) {
+            if (auto played_bf = state_.getObject(e.object).battlefieldId()) {
+                for (auto& bf : state_.battlefields)
+                    if (bf.id == *played_bf)
+                        bf.unit_or_gear_plays_this_turn[playerIndex(player)]++;
+                fireBattlefieldTriggers(TriggerType::WhenYouPlayAGear, player, *played_bf,
+                                        /*subject=*/e.object);
+            }
+        }
     }
 
     // The token's own keyword abilities. It has just been put on the board,
@@ -833,6 +851,15 @@ void TriggerManager::onCardPlayed(const CardPlayedEvent& e) {
         }
         for (auto wid : watchers)
             fireTrigger(wid, e.player, 0, TriggerType::WhenYouPlayAGear, /*subject=*/e.object);
+        if (state_.objectExists(e.object)) {
+            if (auto played_bf = state_.getObject(e.object).battlefieldId()) {
+                for (auto& bf : state_.battlefields)
+                    if (bf.id == *played_bf)
+                        bf.unit_or_gear_plays_this_turn[playerIndex(e.player)]++;
+                fireBattlefieldTriggers(TriggerType::WhenYouPlayAGear, e.player, *played_bf,
+                                        /*subject=*/e.object);
+            }
+        }
     }
 
     // "When you play a unit" and its relatives.
@@ -1344,6 +1371,21 @@ void TriggerManager::onUnitDied(const UnitDiedEvent& e) {
     // (Battle Mistress: "When one or more enemy units die, ready me.").
     fireLegendTrigger(TriggerType::WhenAFriendlyUnitDies, e.controller, 0, e.object);
     fireLegendTrigger(TriggerType::WhenAnEnemyUnitDies, opp, 0, e.object);
+
+    // "For each player, the first time each turn a non-token unit they control
+    // dies here" (Black Rose Sanctum). The dying unit's controller is the one
+    // the ability is for (CR 190.6.c).
+    if (const auto* died_at = std::get_if<BattlefieldLocation>(&e.was_at)) {
+        const bool nontoken = state_.objectExists(e.object) &&
+                              !state_.getObject(e.object).isToken();
+        if (nontoken) {
+            for (auto& bf : state_.battlefields)
+                if (bf.id == died_at->id)
+                    bf.nontoken_unit_deaths_this_turn[playerIndex(e.controller)]++;
+        }
+        fireBattlefieldTriggers(TriggerType::WhenAFriendlyUnitDies, e.controller,
+                                died_at->id, e.object);
+    }
 
     // "When you kill a unit with a spell" (Immortal Phoenix 037): the spell
     // that is resolving killed it, or it died in a cleanup of lethal damage a
@@ -2236,6 +2278,14 @@ void TriggerManager::onCardHidden(const CardHiddenEvent& e) {
         if (cardFiresOn(card_registry_, obj.card_def_id, TriggerType::WhenYouHideACard)) {
             fireTrigger(id, e.player, 0, TriggerType::WhenYouHideACard);
         }
+    }
+    // "When you hide a card here" (Bandle Scouts' Academy). Hide is only
+    // legal at a battlefield the hiding player controls (CR 811).
+    if (state_.objectExists(e.card)) {
+        const auto hidden_at = state_.getObject(e.card).hidden_at;
+        if (hidden_at != kInvalidId)
+            fireBattlefieldTriggers(TriggerType::WhenYouHideACard, e.player, hidden_at,
+                                    /*subject=*/e.card);
     }
 }
 

@@ -132,6 +132,16 @@ public:
     virtual bool canActivateAbility(const GameState& /*state*/,
                                     PlayerId /*controller*/) const { return true; }
 
+    /// "Each player may use this ability ... even if they don't control this
+    /// battlefield." (Black Market). The generator and payAndQueueAbility
+    /// otherwise require the source's controller.
+    virtual bool activatedByAnyPlayer() const { return false; }
+
+    /// Called as an activated ability's cost is paid, before it resolves, so
+    /// a "once on their turn" limit counts a countered activation too.
+    virtual void noteActivated(GameState& /*state*/, GameObjectId /*self*/,
+                               PlayerId /*player*/) const {}
+
     /// State-aware reduction to an activated ability's ENERGY cost (e.g.
     /// Bashful Bloom: "costs [1] less for each friendly [Temporary] unit").
     /// Consulted by the activation affordability check + payment, clamped so

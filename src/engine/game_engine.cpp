@@ -888,6 +888,10 @@ void GameEngine::runTurn(PlayerId player) {
     // reset when any turn starts.
     state_.player(PlayerId::Player1).resetTurnTracking();
     state_.player(PlayerId::Player2).resetTurnTracking();
+    for (auto& bf : state_.battlefields) {
+        bf.unit_or_gear_plays_this_turn[0] = bf.unit_or_gear_plays_this_turn[1] = 0;
+        bf.nontoken_unit_deaths_this_turn[0] = bf.nontoken_unit_deaths_this_turn[1] = 0;
+    }
     state_.turn.turn_decisions_p1 = 0;
     state_.turn.turn_decisions_p2 = 0;
     state_.turn.any_unit_died_this_turn = false;
@@ -2340,6 +2344,7 @@ bool GameEngine::accelerateAvailable(PlayerId player, GameObjectId card_id,
     // no Domain, CR 805.1.b.2).
     if (!card.isUnit()) return false;
     if (card.keywords.has(Keyword::Accelerate)) return true;
+    if (state_.player(player).next_unit_has_accelerate) return true;
     // A card on the player's board may give the unit being played
     // [Accelerate] for this play (Rek'Sai, Breacher: "played from anywhere
     // other than a player's hand"; Card::grantsAccelerateTo).
@@ -2693,8 +2698,12 @@ bool GameEngine::payAndQueueAbility(const Intent& intent) {
     // of a card in a trash, a hand or a deck is refused, nothing is paid.
     {
         const auto& src = state_.getObject(intent.ability_source);
-        if (src.controller != intent.player) return false;
-        if (!src.location.has_value() && src.zone != ZoneType::LegendZone) return false;
+        const Card* src_card = src.card_def_id != kInvalidId
+            ? card_registry_.get(src.card_def_id) : nullptr;
+        const bool any_player = src_card && src_card->activatedByAnyPlayer();
+        if (src.controller != intent.player && !any_player) return false;
+        if (!src.location.has_value() && src.zone != ZoneType::LegendZone &&
+            src.zone != ZoneType::BattlefieldZone) return false;
     }
     const PlayerId player = intent.player;
     const GameObjectId source_id = intent.ability_source;
@@ -2875,7 +2884,8 @@ bool GameEngine::payAndQueueAbility(const Intent& intent) {
     // of leaving the board in its pass ("Kill this", "Banish this") declares it
     // in its ActivationCost instead, paid here with the rest. One that did it
     // in its pass would have its [E] written on a card in the trash.
-    if (!source.location.has_value() && source.zone != ZoneType::LegendZone)
+    if (!source.location.has_value() && source.zone != ZoneType::LegendZone &&
+        source.zone != ZoneType::BattlefieldZone)
         throw std::logic_error("GameEngine::payAndQueueAbility: " + source.name.get() +
                                " left the board while its activation's choices were made"
                                " (a cost of leaving the board belongs in its ActivationCost)");
@@ -2990,6 +3000,7 @@ bool GameEngine::payAndQueueAbility(const Intent& intent) {
                 printed_energy = abilities[intent.ability_index].cost.energy;
         }
         src.card_counters["__ability_energy_cost"] = printed_energy;
+        if (cost_card) cost_card->noteActivated(state_, source_id, player);
         events_.emit(ObjectStateChangedEvent{source_id, "ability_activated"});
     }
 
@@ -3758,6 +3769,8 @@ void GameEngine::executePlayCard(const Intent& intent) {
     }
     // "As you play me" choices (CR 355.1), made as the play begins, before
     // anything is paid.
+    ps.current_play_source = play_source;
+    ps.current_play_location = intent.play_location;
     effect_executor_->makeAsYouPlayChoices(intent.player, intent.card);
     bool paid_via_grant = false;
     if (intent.play_source == Intent::PlaySource::Trash)
@@ -3765,8 +3778,6 @@ void GameEngine::executePlayCard(const Intent& intent) {
     Card::PlayCostAdjust prepay;
     if (!intent.use_alt_play_cost && !paid_via_grant)
         prepay = payAdditionalPlayCosts(intent.player, intent.card, location_power);
-
-    ps.current_play_source = play_source;
     if (intent.use_alt_play_cost) {
         // Alternative play cost (Jhin, Meticulous Killer: "play me for [B]"):
         // pay the card's alternativePlayCost instead of the printed cost.
@@ -3787,6 +3798,7 @@ void GameEngine::executePlayCard(const Intent& intent) {
         payCardCost(intent.player, intent.card, prepay);
     }
     ps.current_play_source = Intent::PlaySource::Hand;
+    ps.current_play_location.reset();
 
     // A battlefield's pay-to-play-here additional cost (Dragon Roost).
     if (intent.pay_location_cost && intent.play_location.has_value() &&
@@ -5772,7 +5784,26 @@ std::vector<Intent> GameEngine::generateMainPhaseActions(PlayerId player) const 
             }
         }
         const bool printed_ok = canAfford(player, card_id);
-        if (!printed_ok && !alt_ok) continue;
+        if (!printed_ok && !alt_ok) {
+            // Hunters' Circle: the first unit played here on the player's turn
+            // costs [1] less, judged when the play location is chosen (FAQ
+            // 2026-10-26). A base play still needs the printed cost.
+            if (ps.units_play_base_only) continue;
+            Intent play_intent;
+            play_intent.type = IntentType::PlayCard;
+            play_intent.player = player;
+            play_intent.card = card_id;
+            for (auto& bf : state_.battlefields) {
+                if (bf.blocks_unit_play) continue;
+                if (!unitPlayableAt(card_obj, player, bf, &card)) continue;
+                if (!canAfford(player, card_id, 0, LocationId{BattlefieldLocation{bf.id}}))
+                    continue;
+                Intent bf_play = play_intent;
+                bf_play.play_location = BattlefieldLocation{bf.id};
+                actions.push_back(bf_play);
+            }
+            continue;
+        }
 
         for (int alt = 0; alt < 2; ++alt) {
             if (alt == 0 && !printed_ok) continue;
@@ -5834,7 +5865,6 @@ std::vector<Intent> GameEngine::generateMainPhaseActions(PlayerId player) const 
         if (locked_out) break;
         auto& card = state_.getObject(card_id);
         if (!card.isGear()) continue;
-        if (!canAfford(player, card_id)) continue;
 
         Intent play_intent;
         play_intent.type = IntentType::PlayCard;
@@ -5842,11 +5872,14 @@ std::vector<Intent> GameEngine::generateMainPhaseActions(PlayerId player) const 
         play_intent.card = card_id;
         if (card.hasKeyword(Keyword::Deploy)) {
             for (const auto& bf : state_.battlefields) {
+                if (!canAfford(player, card_id, 0, LocationId{BattlefieldLocation{bf.id}}))
+                    continue;
                 Intent bf_play = play_intent;
                 bf_play.play_location = BattlefieldLocation{bf.id};
                 actions.push_back(bf_play);
             }
         } else {
+            if (!canAfford(player, card_id)) continue;
             play_intent.play_location = BaseLocation{player};
             actions.push_back(play_intent);
         }
@@ -5974,7 +6007,6 @@ std::vector<Intent> GameEngine::generateShowdownActions(PlayerId player) const {
         if (locked_out) break;
         auto& card = state_.getObject(card_id);
         if (!card.isUnit() || !card.hasKeyword(Keyword::Ambush)) continue;
-        if (!canAfford(player, card_id)) continue;
 
         const Card* amb = card.card_def_id != kInvalidId
             ? card_registry_.get(card.card_def_id) : nullptr;
@@ -5984,6 +6016,7 @@ std::vector<Intent> GameEngine::generateShowdownActions(PlayerId player) const {
             // A battlefield where the player has units, or (Rengar, Trophy
             // Hunter) one with enemy units.
             if (!ambushLocation(amb, player, bf)) continue;
+            if (!canAfford(player, card_id, 0, LocationId{BattlefieldLocation{bf.id}})) continue;
             Intent ambush;
             ambush.type = IntentType::PlayActionCard;
             ambush.player = player;
@@ -6002,13 +6035,13 @@ std::vector<Intent> GameEngine::generateShowdownActions(PlayerId player) const {
         if (card.card_def_id == kInvalidId) continue;
         Card* card_obj = card_registry_.get(card.card_def_id);
         if (!card_obj || !card_obj->playableAsReactionToAttack()) continue;
-        if (!canAfford(player, card_id)) continue;
 
         for (auto& bf : state_.battlefields) {
             if (bf.blocks_unit_play) continue;  // Rockfall Path
             if (state_.player(player).units_play_base_only) continue;  // Mageseeker Warden
             if (!bf.combat_in_progress) continue;
             if (!bf.attacker.has_value() || *bf.attacker != player) continue;
+            if (!canAfford(player, card_id, 0, LocationId{BattlefieldLocation{bf.id}})) continue;
             Intent pounce;
             pounce.type = IntentType::PlayReaction;
             pounce.player = player;
@@ -6063,8 +6096,8 @@ void GameEngine::generateActionDeployGearActions(PlayerId player,
         if (already_reaction) continue;   // generateReactionPermanentActions offered it
         const bool action = card.hasKeyword(Keyword::Action) || ps.deploy_gear_have_action;
         if (!action) continue;
-        if (!canAfford(player, card_id)) continue;
         for (const auto& bf : state_.battlefields) {
+            if (!canAfford(player, card_id, 0, LocationId{BattlefieldLocation{bf.id}})) continue;
             Intent play;
             play.type = IntentType::PlayActionCard;
             play.player = player;
@@ -6095,21 +6128,23 @@ void GameEngine::generateReactionPermanentActions(PlayerId player, IntentType in
         play.card = card_id;
         if (card.isGear()) {
             if (!card.hasKeyword(Keyword::QuickDraw) && !card_obj->hasReactionTiming()) continue;
-            if (!canAfford(player, card_id)) continue;
             if (card.hasKeyword(Keyword::Deploy)) {
                 for (const auto& bf : state_.battlefields) {
+                    if (!canAfford(player, card_id, 0, LocationId{BattlefieldLocation{bf.id}}))
+                        continue;
                     Intent bf_play = play;
                     bf_play.play_location = BattlefieldLocation{bf.id};
                     actions.push_back(bf_play);
                 }
             } else {
+                if (!canAfford(player, card_id)) continue;
                 play.play_location = BaseLocation{player};
                 actions.push_back(play);
             }
         } else if (card.isUnit()) {
             if (!card_obj->hasReactionTiming()) continue;
-            if (!canAfford(player, card_id)) continue;
             if (card_obj->restrictsPlayLocations()) {
+                if (!canAfford(player, card_id)) continue;
                 for (const auto& loc : card_obj->getPlayLocations(state_, player)) {
                     Intent restricted = play;
                     restricted.play_location = loc;
@@ -6117,11 +6152,15 @@ void GameEngine::generateReactionPermanentActions(PlayerId player, IntentType in
                 }
                 continue;
             }
-            play.play_location = BaseLocation{player};
-            actions.push_back(play);
+            if (canAfford(player, card_id)) {
+                play.play_location = BaseLocation{player};
+                actions.push_back(play);
+            }
             if (ps.units_play_base_only) continue;  // Mageseeker Warden
             for (const auto& bf : state_.battlefields) {
                 if (!unitPlayableAt(card_obj, player, bf, &card)) continue;
+                if (!canAfford(player, card_id, 0, LocationId{BattlefieldLocation{bf.id}}))
+                    continue;
                 Intent bf_play = play;
                 bf_play.play_location = BattlefieldLocation{bf.id};
                 actions.push_back(bf_play);
@@ -6159,7 +6198,6 @@ std::vector<Intent> GameEngine::generateClosedStateActions(
         if (locked_out) break;
         auto& card = state_.getObject(card_id);
         if (!card.isUnit() || !card.hasKeyword(Keyword::Ambush)) continue;
-        if (!canAfford(player, card_id)) continue;
 
         const Card* amb = card.card_def_id != kInvalidId
             ? card_registry_.get(card.card_def_id) : nullptr;
@@ -6167,6 +6205,7 @@ std::vector<Intent> GameEngine::generateClosedStateActions(
             if (bf.blocks_unit_play) continue;  // Rockfall Path
             if (state_.player(player).units_play_base_only) continue;  // Mageseeker Warden
             if (!ambushLocation(amb, player, bf)) continue;
+            if (!canAfford(player, card_id, 0, LocationId{BattlefieldLocation{bf.id}})) continue;
             Intent ambush;
             ambush.type = IntentType::PlayReaction;
             ambush.player = player;
@@ -6184,13 +6223,13 @@ std::vector<Intent> GameEngine::generateClosedStateActions(
         if (card.card_def_id == kInvalidId) continue;
         Card* card_obj = card_registry_.get(card.card_def_id);
         if (!card_obj || !card_obj->playableAsReactionToAttack()) continue;
-        if (!canAfford(player, card_id)) continue;
 
         for (auto& bf : state_.battlefields) {
             if (bf.blocks_unit_play) continue;  // Rockfall Path
             if (state_.player(player).units_play_base_only) continue;  // Mageseeker Warden
             if (!bf.combat_in_progress) continue;
             if (!bf.attacker.has_value() || *bf.attacker != player) continue;
+            if (!canAfford(player, card_id, 0, LocationId{BattlefieldLocation{bf.id}})) continue;
             Intent pounce;
             pounce.type = IntentType::PlayReaction;
             pounce.player = player;
@@ -6848,11 +6887,22 @@ void GameEngine::generateActivateAbilityActions(PlayerId player,
     // Single-ability cards use the default Card::activatedAbilities() impl
     // which wraps the legacy single-ability virtuals into a one-element
     // vector — semantics unchanged for them.
-    for (auto& [id, obj] : state_.objects.inPlay()) {
-        if (obj.controller != player) continue;
-        if (!obj.location.has_value() && obj.zone != ZoneType::LegendZone) continue;
-
+    std::vector<GameObjectId> activation_sources;
+    for (auto& [oid, o] : state_.objects.inPlay())
+        activation_sources.push_back(oid);
+    for (const auto& bf : state_.battlefields) {
+        if (state_.objectExists(bf.card_object_id))
+            activation_sources.push_back(bf.card_object_id);
+    }
+    for (GameObjectId id : activation_sources) {
+        if (!state_.objectExists(id)) continue;
+        auto& obj = state_.getObject(id);
         Card* card = card_registry_.get(obj.card_def_id);
+        const bool any_player = card && card->activatedByAnyPlayer();
+        if (obj.controller != player && !any_player) continue;
+        if (!obj.location.has_value() && obj.zone != ZoneType::LegendZone &&
+            obj.zone != ZoneType::BattlefieldZone) continue;
+
         if (!card) continue;
         const auto& abilities = card->abilities();
         // Don't skip when the object carries no OWN abilities but has been
@@ -8153,6 +8203,7 @@ void GameEngine::recalculateAuras() {
         bf.friendly_spell_discount_power = 0;            // Sandswept Tomb
         bf.paid_play_power = 0;                          // Dragon Roost
         bf.paid_play_tag.clear();
+        bf.first_unit_or_gear_here_costs_1_less = false;  // Hunters' Circle
         bf.empower_cost_reduction[0] = bf.empower_cost_reduction[1] = 0;  // Risen Altar
     }
 
@@ -9633,7 +9684,8 @@ EffectiveCardCost effectiveCardCost(const GameState& state, const CardDef& def,
                                     const Card* card_class, PlayerId player,
                                     const GameObject& card,
                                     const Card::PlayCostAdjust& adj = {},
-                                    const EffectiveCardCost* base = nullptr) {
+                                    const EffectiveCardCost* base = nullptr,
+                                    std::optional<LocationId> where = std::nullopt) {
     const auto& ps = state.player(player);
     // "Ignoring" a cost sets that Base Cost to zero; cost increases can still
     // raise the total above zero (CR 356.1.b, 356.1.b.3).
@@ -9677,6 +9729,23 @@ EffectiveCardCost effectiveCardCost(const GameState& state, const CardDef& def,
     // A per-target discount staged by executePlaySpell ("your spells that
     // choose me cost [1] less"), and what an additional cost took off.
     free_reduction += ps.transient_play_discount + adj.energy_reduction;
+    // Hunters' Circle: the first unit or gear this player plays here on their
+    // turn costs [1] less. Judged with the play location (FAQ 2026-10-26).
+    {
+        const auto loc = where.has_value() ? where : ps.current_play_location;
+        if (loc.has_value() && (card.isUnit() || card.isGear()) &&
+            state.turn.turn_player == player) {
+            if (const auto* bf_loc = std::get_if<BattlefieldLocation>(&*loc)) {
+                for (const auto& bf : state.battlefields) {
+                    if (bf.id != bf_loc->id) continue;
+                    if (bf.first_unit_or_gear_here_costs_1_less &&
+                        bf.unit_or_gear_plays_this_turn[playerIndex(player)] == 0)
+                        free_reduction += 1;
+                    break;
+                }
+            }
+        }
+    }
 
     int energy_needed = base_energy + increases;
     // Discounts may be applied in any order (CR 356.4.d.1); the limited ones
@@ -9701,7 +9770,8 @@ std::pair<int, int> GameEngine::netCardCost(PlayerId player, GameObjectId card_o
     const auto& def = card_db_.get(card.card_def_id);
     const EffectiveCardCost base{base_energy, base_power};
     const auto cost = effectiveCardCost(state_, def, card_registry_.get(card.card_def_id),
-                                        player, card, adj, base_energy >= 0 ? &base : nullptr);
+                                        player, card, adj, base_energy >= 0 ? &base : nullptr,
+                                        state_.player(player).current_play_location);
     return {cost.energy, cost.power};
 }
 
@@ -9723,7 +9793,8 @@ bool GameEngine::passesPlayGates(PlayerId player, GameObjectId card_obj) const {
     return true;
 }
 
-bool GameEngine::canAfford(PlayerId player, GameObjectId card_obj, int extra_any_power) const {
+bool GameEngine::canAfford(PlayerId player, GameObjectId card_obj, int extra_any_power,
+                           std::optional<LocationId> where) const {
     if (!passesPlayGates(player, card_obj)) return false;
     auto& card = state_.getObject(card_obj);
     if (card.card_def_id == kInvalidId) return false;  // tokens have no cost
@@ -9734,24 +9805,27 @@ bool GameEngine::canAfford(PlayerId player, GameObjectId card_obj, int extra_any
         const auto addl = cc->additionalPlayCost(state_, card_db_, player, card_obj);
         if (addl.exists) {
             if (addl.mandatory && !addl.payable) return false;
-            if (addl.payable && canAffordWith(player, card_obj, extra_any_power, addl.best))
+            if (addl.payable && canAffordWith(player, card_obj, extra_any_power, addl.best, where))
                 return true;
             if (addl.mandatory) return false;
         }
     }
-    return canAffordWith(player, card_obj, extra_any_power, Card::PlayCostAdjust{});
+    return canAffordWith(player, card_obj, extra_any_power, Card::PlayCostAdjust{}, where);
 }
 
 // Whether `player` has the Energy and Power for `card_obj` with `adj` taken
 // off its cost. No legality gates: see canAfford.
 bool GameEngine::canAffordWith(PlayerId player, GameObjectId card_obj, int extra_any_power,
-                               const Card::PlayCostAdjust& adj) const {
+                               const Card::PlayCostAdjust& adj,
+                               std::optional<LocationId> where) const {
     auto& card = state_.getObject(card_obj);
     if (card.card_def_id == kInvalidId) return false;
     const auto& def = card_db_.get(card.card_def_id);
 
     const auto cost = effectiveCardCost(state_, def, card_registry_.get(card.card_def_id),
-                                        player, card, adj);
+                                        player, card, adj, nullptr,
+                                        where.has_value() ? where
+                                                          : state_.player(player).current_play_location);
     const int energy_needed = cost.energy;
     const int power_needed = cost.power;
 
@@ -9882,7 +9956,8 @@ GameEngine::CostPaymentAdvance GameEngine::beginCostPayment(
 
     auto& ps = state_.player(player);
     const auto cost = effectiveCardCost(state_, def, card_registry_.get(card.card_def_id),
-                                        player, card, adj);
+                                        player, card, adj, nullptr,
+                                        state_.player(player).current_play_location);
     int energy_needed = cost.energy;
     int power_needed = cost.power;
 

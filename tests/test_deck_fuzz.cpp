@@ -88,9 +88,9 @@ TEST_F(DeckFuzz, ASeedIsOneDeck) {
         EXPECT_TRUE(sameDeck(builder_->build(seed), again.build(seed))) << seed;
 }
 
-// Radiance C4 added the eight Disarm units and Clanging Sentry to the pool
-// that already held the Bomb token, Show Off, C2 Deploy gear, and C3 payoffs.
-constexpr uint64_t kDeckOfSeedOne = 7403756662694678576ull;
+// Radiance C10 added the ten Radiance battlefields to the pool that already
+// held C4 Disarm, the Bomb token, Show Off, C2 Deploy gear, and C3 payoffs.
+constexpr uint64_t kDeckOfSeedOne = 6439203502203889560ull;
 
 // Pinned: a deck seed in a findings document or a result file means this deck.
 // It changes when the card pool does (a new set, a ban); say so where the
