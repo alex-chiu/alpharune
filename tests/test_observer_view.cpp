@@ -355,8 +355,12 @@ TEST_F(ObserverViewGames, EachDerivedFactIsWhatTheEngineUsesForItsRules) {
                     if (!resource::canPay(s, p, r.energy[k], 0, Domain::Count, kPurposes[k]) ||
                         resource::canPay(s, p, r.energy[k] + 1, 0, Domain::Count, kPurposes[k]))
                         problem(where + ": spendable Energy is not the payment's bound");
-                    if (!resource::canPay(s, p, 0, r.power_any[k], Domain::Count, kPurposes[k]) ||
-                        resource::canPay(s, p, 0, r.power_any[k] + 1, Domain::Count, kPurposes[k]))
+                    const bool playing = kPurposes[k] == SpendFor::Unit ||
+                                         kPurposes[k] == SpendFor::Gear;
+                    if (!resource::canPay(s, p, 0, r.power_any[k], Domain::Count, kPurposes[k],
+                                          playing) ||
+                        resource::canPay(s, p, 0, r.power_any[k] + 1, Domain::Count, kPurposes[k],
+                                         playing))
                         problem(where + ": spendable Power is not the payment's bound");
                 }
             }

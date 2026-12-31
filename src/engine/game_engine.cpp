@@ -1546,6 +1546,12 @@ void GameEngine::doExpirationBody() {
                 }
             }
         }
+        if (auto granted = obj.card_counters.find("__assault_from_shield");
+            granted != obj.card_counters.end()) {
+            obj.assault_value = std::max(0, obj.assault_value - granted->second);
+            obj.card_counters.erase(granted);
+        }
+        obj.card_counters.erase("__assault_eq_shield");
         obj.recomputeMight();   // the temp fields were cleared above
 
         // Pure-flag keywords granted "this turn" (Bounty Hunter's
@@ -2453,7 +2459,8 @@ bool GameEngine::offerAccelerateOnItsOwn(PlayerId player, GameObjectId card_id, 
     const auto& card = state_.getObject(card_id);
     const resource::DomainMask mask = resource::maskOf(card.domains.get());
     auto payable = [&](int energy, int power) {
-        return resource::canPayIn(state_, player, energy, power, mask, SpendFor::Unit);
+        return resource::canPayIn(state_, player, energy, power, mask, SpendFor::Unit,
+                                  /*playing_card=*/true);
     };
     if (!chooseAccelerateHalfPayable(player, payable)) return false;
     if (!askAccelerate(player, card)) {
@@ -2462,7 +2469,8 @@ bool GameEngine::offerAccelerateOnItsOwn(PlayerId player, GameObjectId card_id, 
     }
     const auto half = chooseAccelerateHalf(player, payable, card_id);
     if (!half.has_value()) return false;
-    if (!effect_executor_->payResources(player, half->first, half->second, mask, SpendFor::Unit))
+    if (!effect_executor_->payResources(player, half->first, half->second, mask, SpendFor::Unit,
+                                        /*playing_card=*/true))
         return false;
     RIFT_TRACE(events_, "ACCELERATE: " + state_.getObject(card_id).name + " pays [" +
                      std::to_string(half->first) + "] + " + std::to_string(half->second) +
@@ -3275,19 +3283,46 @@ Card::PlayCostAdjust GameEngine::payAdditionalPlayCosts(PlayerId player, GameObj
     // a card and pays for it): the play starts here for them.
     Card::forgetPlayPayments(state_, cc, player, card_id);
     const auto addl = cc->additionalPlayCost(state_, card_db_, player, card_id);
-    if (!addl.exists || !addl.payable) return {};
-    CardContext ctx{state_, events_, *effect_executor_, player, card_id};
-    const EffectExecutor::ActingFor acting(*effect_executor_, card_id);
-    ctx.registry = &card_registry_;
-    const auto adj = cc->payAdditionalPlayCost(ctx, [&](const Card::PlayCostAdjust& a) {
-        return canAffordWith(player, card_id, extra_any_power, a);
-    });
+    Card::PlayCostAdjust adj;
+    if (addl.exists && addl.payable) {
+        CardContext ctx{state_, events_, *effect_executor_, player, card_id};
+        const EffectExecutor::ActingFor acting(*effect_executor_, card_id);
+        ctx.registry = &card_registry_;
+        adj = cc->payAdditionalPlayCost(ctx, [&](const Card::PlayCostAdjust& a) {
+            return canAffordWith(player, card_id, extra_any_power, a);
+        });
+    }
     if (adj.ignore_cost || adj.energy_reduction > 0 || adj.power_reduction > 0)
         RIFT_TRACE(events_, "ADDITIONAL_COST: " + state_.getObject(card_id).name +
                          (adj.ignore_cost ? " ignores its cost"
                               : " costs [" + std::to_string(adj.energy_reduction) + "] and " +
                                 std::to_string(adj.power_reduction) + " Power less"));
-    return adj;
+    Card::PlayCostAdjust out = adj;
+    if (state_.getObject(card_id).isSpell()) {
+        const auto lid = state_.player(player).legend_zone;
+        if (lid != kInvalidId && state_.objectExists(lid)) {
+            if (Card* legend = card_registry_.get(state_.getObject(lid).card_def_id)) {
+                const auto granted = legend->additionalCostGrantedToSpell(state_, player);
+                if (granted.exists && granted.payable) {
+                    CardContext lctx{state_, events_, *effect_executor_, player, lid};
+                    const EffectExecutor::ActingFor acting(*effect_executor_, lid);
+                    lctx.registry = &card_registry_;
+                    const auto extra = legend->payAdditionalCostGrantedToSpell(
+                        lctx, card_id, [&](const Card::PlayCostAdjust& a) {
+                            Card::PlayCostAdjust both = out;
+                            both.energy_reduction += a.energy_reduction;
+                            both.power_reduction += a.power_reduction;
+                            both.ignore_cost = both.ignore_cost || a.ignore_cost;
+                            return canAffordWith(player, card_id, extra_any_power, both);
+                        });
+                    out.energy_reduction += extra.energy_reduction;
+                    out.power_reduction += extra.power_reduction;
+                    out.ignore_cost = out.ignore_cost || extra.ignore_cost;
+                }
+            }
+        }
+    }
+    return out;
 }
 
 // What the targets a spell chose take off its cost: "your spells that choose
@@ -3341,6 +3376,14 @@ bool GameEngine::canAffordChoosing(PlayerId player, GameObjectId card_id,
     Card::AdditionalPlayCost addl;
     if (cc) addl = cc->additionalPlayCost(state_, card_db_, player, card_id);
     if (addl.exists && addl.mandatory && !addl.payable) return false;
+    Card::AdditionalPlayCost granted;
+    if (card.isSpell()) {
+        const auto lid = state_.player(player).legend_zone;
+        if (lid != kInvalidId && state_.objectExists(lid)) {
+            if (const Card* legend = card_registry_.get(state_.getObject(lid).card_def_id))
+                granted = legend->additionalCostGrantedToSpell(state_, player);
+        }
+    }
     for (int prefer_power = 0; prefer_power < 2; ++prefer_power) {
         bool has_choice = false;
         const auto disc = targetCostDiscount(player, targets, prefer_power == 1, &has_choice);
@@ -3351,6 +3394,14 @@ bool GameEngine::canAffordChoosing(PlayerId player, GameObjectId card_id,
             return canAffordWith(player, card_id, deflect, a);
         };
         if (addl.exists && addl.payable && with(addl.best)) return true;
+        if (granted.exists && granted.payable && with(granted.best)) return true;
+        if (addl.exists && addl.payable && granted.exists && granted.payable) {
+            Card::PlayCostAdjust both = addl.best;
+            both.energy_reduction += granted.best.energy_reduction;
+            both.power_reduction += granted.best.power_reduction;
+            both.ignore_cost = both.ignore_cost || granted.best.ignore_cost;
+            if (with(both)) return true;
+        }
         if (!(addl.exists && addl.mandatory) && with(Card::PlayCostAdjust{})) return true;
     }
     return false;
@@ -3776,7 +3827,8 @@ void GameEngine::executePlayCard(const Intent& intent) {
                                   : Card::AltPlayCost{};
         // [A] is any Domain, and several [A] need not share one.
         const Domain d = alt.any_domain ? Domain::Count : alt.power_domain;
-        payAdditionalCost(intent.player, alt.energy, alt.power, d, spendForObject(card));
+        effect_executor_->payResources(intent.player, alt.energy, alt.power, resource::maskOf(d),
+                                       spendForObject(card), /*playing_card=*/true);
         RIFT_TRACE(events_, "ALT_COST: " + card.name + " played for its alternative cost");
     } else if (!paid_via_grant) {
         // Choices before costs (CR 355.1.a): whether to pay [Accelerate] and
@@ -4316,6 +4368,28 @@ void GameEngine::finishPlaySpell(const Intent& intent, std::vector<GameObjectId>
                                     canAffordWith(intent.player, intent.card, deflect,
                                                   plus(a, disc_power)));
                         });
+                }
+            }
+        }
+        {
+            const auto lid = state_.player(intent.player).legend_zone;
+            if (lid != kInvalidId && state_.objectExists(lid)) {
+                if (Card* legend = card_registry_.get(state_.getObject(lid).card_def_id)) {
+                    const auto granted = legend->additionalCostGrantedToSpell(state_, intent.player);
+                    if (granted.exists && granted.payable) {
+                        CardContext lctx{state_, events_, *effect_executor_, intent.player, lid};
+                        const EffectExecutor::ActingFor acting(*effect_executor_, lid);
+                        lctx.registry = &card_registry_;
+                        const auto extra = legend->payAdditionalCostGrantedToSpell(
+                            lctx, intent.card, [&](const Card::PlayCostAdjust& a) {
+                                return canAffordWith(intent.player, intent.card, deflect,
+                                                     plus(plus(prepay, a), disc_energy)) ||
+                                       (has_choice &&
+                                        canAffordWith(intent.player, intent.card, deflect,
+                                                      plus(plus(prepay, a), disc_power)));
+                            });
+                        prepay = plus(prepay, extra);
+                    }
                 }
             }
         }
@@ -5002,6 +5076,16 @@ void GameEngine::resolvePermanent(const ChainItem& item) {
         // A continuous effect of another unit on the board ("Other friendly
         // units enter ready." — its applyPassiveAura lists it as a source).
         if (state_.player(card.controller).otherUnitsEnterReady(card.id)) enters_ready = true;
+        // The Exile: a unit played to a battlefield its controller controls.
+        if (!enters_ready &&
+            state_.player(card.controller).units_to_controlled_bf_enter_ready) {
+            if (auto bf = card.battlefieldId()) {
+                for (const auto& b : state_.battlefields)
+                    if (b.id == *bf && b.controller.has_value() &&
+                        *b.controller == card.controller)
+                        enters_ready = true;
+            }
+        }
         card.is_exhausted = !enters_ready;
     }
     // Gear enters ready (CR 149.1) unless it says "This enters exhausted."
@@ -8115,6 +8199,7 @@ void GameEngine::recalculateAuras() {
         ps.grant_units_lone_enemy_bf = false;    // Arachnoid Horror
         ps.units_play_base_only = false;         // Mageseeker Warden
         ps.tokens_enter_ready = false;           // Renata Glasc, Industrialist
+        ps.units_to_controlled_bf_enter_ready = false;  // The Exile
         ps.units_enter_ready_by.clear();         // Magma Wurm
         ps.recall_all_on_attacker_tie = false;   // Symbol of the Solari
         ps.effects_cant_ready_my_units = false;  // Mageseeker Warden cl2
@@ -8440,6 +8525,25 @@ void GameEngine::recalculateAuras() {
                 }
                 if (ae.suppress_combat_damage) obj.aura_no_combat_damage = true;
                 obj.aura_bonus_damage_taken += ae.bonus_damage_taken;
+            }
+            // "I have [Assault] equal to my [Shield]" this turn (Pride of
+            // Nazumah): live, after this pass's Shield grants are known.
+            if (obj.isUnit() && obj.location.has_value()) {
+                if (auto flag = obj.card_counters.find("__assault_eq_shield");
+                    flag != obj.card_counters.end() && flag->second) {
+                    int prev = 0;
+                    if (auto g = obj.card_counters.find("__assault_from_shield");
+                        g != obj.card_counters.end())
+                        prev = g->second;
+                    obj.assault_value = std::max(0, obj.assault_value - prev);
+                    int shield = obj.shield_value;
+                    for (const auto& ae : obj.aura_effects)
+                        if (ae.keyword == Keyword::Shield)
+                            shield += std::max(1, ae.keyword_value);
+                    obj.assault_value += shield;
+                    obj.card_counters["__assault_from_shield"] = shield;
+                    if (shield > 0) obj.keywords.set(Keyword::Assault);
+                }
             }
             // Recompute might with new aura values
             if (obj.isUnit() && obj.location.has_value()) {
@@ -9730,13 +9834,31 @@ bool GameEngine::canAfford(PlayerId player, GameObjectId card_obj, int extra_any
     // An additional cost chosen before payment (CR 356): a mandatory one that
     // cannot be paid stops the play; one that can be paid counts toward
     // affordability at the most it can take off the cost.
+    Card::AdditionalPlayCost addl;
     if (const Card* cc = card_registry_.get(card.card_def_id)) {
-        const auto addl = cc->additionalPlayCost(state_, card_db_, player, card_obj);
+        addl = cc->additionalPlayCost(state_, card_db_, player, card_obj);
         if (addl.exists) {
             if (addl.mandatory && !addl.payable) return false;
             if (addl.payable && canAffordWith(player, card_obj, extra_any_power, addl.best))
                 return true;
             if (addl.mandatory) return false;
+        }
+    }
+    if (card.isSpell()) {
+        const auto lid = state_.player(player).legend_zone;
+        if (lid != kInvalidId && state_.objectExists(lid)) {
+            if (const Card* legend = card_registry_.get(state_.getObject(lid).card_def_id)) {
+                const auto granted = legend->additionalCostGrantedToSpell(state_, player);
+                if (granted.exists && granted.payable &&
+                    canAffordWith(player, card_obj, extra_any_power, granted.best))
+                    return true;
+                if (granted.exists && granted.payable && addl.exists && addl.payable) {
+                    Card::PlayCostAdjust both = addl.best;
+                    both.energy_reduction += granted.best.energy_reduction;
+                    both.power_reduction += granted.best.power_reduction;
+                    if (canAffordWith(player, card_obj, extra_any_power, both)) return true;
+                }
+            }
         }
     }
     return canAffordWith(player, card_obj, extra_any_power, Card::PlayCostAdjust{});
@@ -9804,7 +9926,7 @@ bool GameEngine::canAffordWith(PlayerId player, GameObjectId card_obj, int extra
     //     just exhausted in the energy step (the energy step exhausts
     //     `energy_needed` ready runes, and we're free to pick the
     //     matching-domain ones first when doing so).
-    int power_from_pool = pool.universal_power + pool.restrictedPower(spend_for);
+    int power_from_pool = pool.universal_power + pool.restrictedPower(spend_for, /*playing_card=*/true);
     for (auto d : def.domains) {
         int di = static_cast<int>(d);
         if (di >= 0 && di < static_cast<int>(Domain::Count)) {
@@ -9820,7 +9942,8 @@ bool GameEngine::canAffordWith(PlayerId player, GameObjectId card_obj, int extra
     // the ones recycled for this card's own Power.
     const int extra_any = extraAnyPowerCost(state_, player, card) + extra_any_power;
     if (extra_any > 0) {
-        const int any_available = resource::payablePower(state_, player, Domain::Count, spend_for) -
+        const int any_available = resource::payablePower(state_, player, Domain::Count, spend_for,
+                                                         /*playing_card=*/true) -
                                   power_needed;
         if (any_available < extra_any) return false;
     }
@@ -9942,7 +10065,7 @@ GameEngine::CostPaymentAdvance GameEngine::beginPaymentOf(PlayerId player, GameO
     // use, this card's domains, then [A].
     const int power_before_pool = power_needed;
     if (power_needed > 0) {
-        ps.rune_pool.takeRestrictedPower(spend_for, power_needed);
+        ps.rune_pool.takeRestrictedPower(spend_for, power_needed, /*playing_card=*/true);
         for (auto d : domains) {
             int di = static_cast<int>(d);
             if (di < 0 || di >= static_cast<int>(Domain::Count)) continue;
@@ -10172,7 +10295,7 @@ bool GameEngine::payTrashReplayGrant(PlayerId player, GameObjectId card_id,
         const int t_e = cost_step_tranches_ ? cost_step_tranches_->energy : 0;
         const int t_p = cost_step_tranches_ ? cost_step_tranches_->base_power : 0;
         if (!resource::canPayIn(state_, player, cost.energy + t_e, cost.power + t_p,
-                                cost.domains, f))
+                                cost.domains, f, /*playing_card=*/true))
             cost = trashGrantCost(player, card_id, grant, targets, true);
         // [Repeat] tranches decided for this play are paid with it.
         cost.energy += t_e;
@@ -10186,7 +10309,8 @@ bool GameEngine::payTrashReplayGrant(PlayerId player, GameObjectId card_id,
         ok = payLikeACardCost(player, card_id, cost.energy, cost.power, domains);
         if (ok && cost.extra_any > 0) {
             const EffectExecutor::ActingFor acting(*effect_executor_, card_id);
-            ok = effect_executor_->payResources(player, 0, cost.extra_any, resource::kAnyDomain, f);
+            ok = effect_executor_->payResources(player, 0, cost.extra_any, resource::kAnyDomain, f,
+                                                /*playing_card=*/true);
         }
     }
     if (ok && grant.banish_after && state_.objectExists(card_id))
@@ -10223,7 +10347,8 @@ bool GameEngine::payCardCost(PlayerId player, GameObjectId card_obj,
     if (extra_any > 0)
         effect_executor_->payAnyPower(player, extra_any,
             state_.objectExists(card_obj) ? spendForObject(state_.getObject(card_obj))
-                                          : SpendFor::Other);
+                                          : SpendFor::Other,
+            /*playing_card=*/true);
     return true;
 }
 
@@ -10258,7 +10383,8 @@ bool GameEngine::payLikeACardCost(PlayerId player, GameObjectId card_obj, int en
                                   const std::vector<Domain>& domains) {
     if (!resource::canPayIn(state_, player, energy, power, resource::maskOf(domains),
                             state_.objectExists(card_obj) ? spendForObject(state_.getObject(card_obj))
-                                                          : SpendFor::Other))
+                                                          : SpendFor::Other,
+                            /*playing_card=*/true))
         return false;
     RIFT_TRACE(events_, "PAY_COST: " +
                          (state_.objectExists(card_obj) ? state_.getObject(card_obj).name
@@ -10776,11 +10902,12 @@ bool GameEngine::payCardCostQuietly(PlayerId player, GameObjectId card_obj,
         net.second += extra_base_power;
         const auto mask = resource::maskOf(card_db_.get(card.card_def_id).domains);
         if ((net.first > 0 || net.second > 0) &&
-            !effect_executor_->payResources(player, net.first, net.second, mask, f))
+            !effect_executor_->payResources(player, net.first, net.second, mask, f,
+                                            /*playing_card=*/true))
             return false;
     }
     const int extra = extra_any + extraAnyPowerCost(state_, player, card);
-    return extra <= 0 || effect_executor_->payAnyPower(player, extra, f);
+    return extra <= 0 || effect_executor_->payAnyPower(player, extra, f, /*playing_card=*/true);
 }
 
 void GameEngine::performShowOff(PlayerId player, GameObjectId source) {

@@ -739,7 +739,7 @@ int deflectCostFor(const GameState& state, PlayerId chooser, GameObjectId target
 
 int payableAnyPower(const GameState& state, PlayerId player, SpendFor f) {
     const auto& pool = state.player(player).rune_pool;
-    int n = pool.universal_power + pool.restrictedPower(f);
+    int n = pool.universal_power + pool.restrictedPower(f, f == SpendFor::Unit || f == SpendFor::Gear);
     for (int di = 0; di < static_cast<int>(Domain::Count); ++di) n += pool.power[di];
     LocationId base{BaseLocation{player}};
     for (const auto& [id, obj] : state.objects.atLocation(base))
@@ -913,13 +913,14 @@ bool EffectExecutor::addForPayment(PlayerId player, int energy, int power,
 }
 
 bool EffectExecutor::payResources(PlayerId player, int energy, int power,
-                                  resource::DomainMask mask, SpendFor f) {
+                                  resource::DomainMask mask, SpendFor f, bool playing_card) {
     addForPayment(player, energy, power, mask, f);
     const auto chooser = runeChooser();
-    return resource::payIn(state_, events_, player, energy, power, mask, f, &chooser);
+    return resource::payIn(state_, events_, player, energy, power, mask, f, &chooser,
+                           playing_card);
 }
 
-bool EffectExecutor::payAnyPower(PlayerId player, int amount, SpendFor f) {
+bool EffectExecutor::payAnyPower(PlayerId player, int amount, SpendFor f, bool playing_card) {
     if (amount <= 0) return true;
     // A spell that is making its choices before its cost is paid (CR 355 ->
     // 356: ChainItem::pre_play_choices) pays a chosen unit's Deflect here,
@@ -954,7 +955,7 @@ bool EffectExecutor::payAnyPower(PlayerId player, int amount, SpendFor f) {
     }
     // The one payment rule (engine/resource_payment.h): floating Power, then
     // runes recycled from the base, the payer naming them.
-    return payResources(player, 0, amount, resource::kAnyDomain, f);
+    return payResources(player, 0, amount, resource::kAnyDomain, f, playing_card);
 }
 
 bool EffectExecutor::burnOut(PlayerId player, bool after_first_in_sequence) {
@@ -2549,6 +2550,14 @@ GameObjectId EffectExecutor::createToken(PlayerId controller, CardType type,
         (state_.player(controller).units_enter_ready_this_turn ||
          state_.player(controller).otherUnitsEnterReady(obj.id)))
         enter_ready = true;
+    if (type == CardType::Unit && !enter_ready &&
+        state_.player(controller).units_to_controlled_bf_enter_ready) {
+        if (auto bf = obj.battlefieldId()) {
+            for (const auto& b : state_.battlefields)
+                if (b.id == *bf && b.controller.has_value() && *b.controller == controller)
+                    enter_ready = true;
+        }
+    }
     // Units enter exhausted unless ready; anything enters exhausted when its
     // instruction says so and "your tokens enter ready" does not replace that.
     obj.is_exhausted = (!enter_ready && type == CardType::Unit) ||

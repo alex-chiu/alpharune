@@ -678,6 +678,7 @@ void TriggerManager::onTokenCreated(const TokenCreatedEvent& e) {
         }
         for (auto& [id, t] : fires)
             fireTrigger(id, state_.getObject(id).controller, 0, t, /*subject=*/e.object);
+        fireLegendTrigger(TriggerType::WhenYouPlayAGear, player, 0, /*subject=*/e.object);
     }
 
     // The token's own keyword abilities. It has just been put on the board,
@@ -833,6 +834,7 @@ void TriggerManager::onCardPlayed(const CardPlayedEvent& e) {
         }
         for (auto wid : watchers)
             fireTrigger(wid, e.player, 0, TriggerType::WhenYouPlayAGear, /*subject=*/e.object);
+        fireLegendTrigger(TriggerType::WhenYouPlayAGear, e.player, 0, /*subject=*/e.object);
     }
 
     // "When you play a unit" and its relatives.
@@ -2243,8 +2245,9 @@ void TriggerManager::onPlayedFromFacedown(const PlayedFromFacedownEvent& e) {
     const TriggerEventScope event_scope(state_.chain);
     // "When you play a card from face down" — fires on the controller's
     // on-board cards (Katarina, Reckless: "deal 2 to an enemy unit").
-    for (auto& [id, obj] : state_.objects.onBoard()) {
-        if (obj.controller != e.player || !obj.location.has_value()) continue;
+    for (auto& [id, obj] : state_.objects.inPlay()) {
+        if (obj.controller != e.player) continue;
+        if (!obj.location.has_value() && obj.zone != ZoneType::LegendZone) continue;
         if (cardFiresOn(card_registry_, obj.card_def_id, TriggerType::WhenYouPlayFromFacedown)) {
             fireTrigger(id, e.player, 0, TriggerType::WhenYouPlayFromFacedown);
         }

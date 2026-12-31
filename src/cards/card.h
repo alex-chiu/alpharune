@@ -1143,6 +1143,21 @@ public:
     virtual PlayCostAdjust payAdditionalPlayCost(
         CardContext& ctx, const std::function<bool(const PlayCostAdjust&)>& affordable);
 
+    /// An additional cost this card, in play, grants to a spell its
+    /// controller is playing ("As an additional cost to play a spell, you
+    /// may ..."). Asked of the player's legend. Default: none.
+    virtual AdditionalPlayCost additionalCostGrantedToSpell(const GameState& /*state*/,
+                                                            PlayerId /*player*/) const {
+        return {};
+    }
+    /// Pay the cost additionalCostGrantedToSpell declared. `spell` is the
+    /// spell being played. Same contract as payAdditionalPlayCost.
+    virtual PlayCostAdjust payAdditionalCostGrantedToSpell(
+        CardContext& /*ctx*/, GameObjectId /*spell*/,
+        const std::function<bool(const PlayCostAdjust&)>& /*affordable*/) {
+        return {};
+    }
+
     /// A non-resource additional cost of a spell ("As an additional cost to
     /// play this, kill a friendly unit": CR 356.2.a.1, 356.7), paid after its
     /// Energy and Power (CR 357.2: "In addition, pay any non-standard Cost ...

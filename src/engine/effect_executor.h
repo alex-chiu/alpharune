@@ -507,12 +507,13 @@ public:
     /// judged by the engine's aheadOfCostCheck). `f`: what the Power is spent
     /// for — a spell's Deflect is a cost of playing that spell (CR 356.2.a.2),
     /// so Power "to play spells" may pay it (testing phase D50).
-    bool payAnyPower(PlayerId player, int amount, SpendFor f = SpendFor::Other);
+    bool payAnyPower(PlayerId player, int amount, SpendFor f = SpendFor::Other,
+                     bool playing_card = false);
     /// Pay `energy` and `power` (each Power of a Domain in `mask`) for `f`,
     /// the payer naming the runes (testing phase D9): every payment that is
     /// not a card's base cost comes here (resource::payIn).
     bool payResources(PlayerId player, int energy, int power, resource::DomainMask mask,
-                      SpendFor f = SpendFor::Other);
+                      SpendFor f = SpendFor::Other, bool playing_card = false);
     /// The payer is asked which rune pays each point, among the kinds that
     /// differ; empty (the engine's order) with no agent or inside a probe.
     resource::RuneChooser runeChooser() const;

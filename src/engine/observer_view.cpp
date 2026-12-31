@@ -163,7 +163,10 @@ ResourceFacts ObserverView::resources(PlayerId player) const {
     }
     for (int k = 0; k < 4; ++k) {
         r.energy[k] = resource::payableEnergy(state_, player, kPurposes[k]);
-        r.power_any[k] = resource::payablePower(state_, player, Domain::Count, kPurposes[k]);
+        const bool playing = kPurposes[k] == SpendFor::Unit || kPurposes[k] == SpendFor::Gear;
+        // Gear plays count gear_power; Iron Revenant's Power is unit-only.
+        r.power_any[k] = resource::payablePower(state_, player, Domain::Count, kPurposes[k],
+                                                playing);
     }
     for (int d = 0; d < static_cast<int>(Domain::Count); ++d)
         r.power_by_domain.push_back(
@@ -257,6 +260,7 @@ std::vector<int64_t> ObserverView::fingerprint() const {
         put(out, r.pool.energy); put(out, r.pool.unit_energy); put(out, r.pool.spell_energy);
         put(out, r.pool.showdown_energy); put(out, r.pool.universal_power);
         put(out, r.pool.spell_power); put(out, r.pool.gear_power);
+        put(out, r.pool.unit_play_power);
         for (int d = 0; d < static_cast<int>(Domain::Count); ++d) put(out, r.pool.power[d]);
         put(out, r.ready_runes); put(out, r.exhausted_runes);
         for (int k = 0; k < 4; ++k) { put(out, r.energy[k]); put(out, r.power_any[k]); }

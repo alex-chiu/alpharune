@@ -87,9 +87,9 @@ inline int payableEnergy(const GameState& state, PlayerId player,
 
 /// Power of the Domains in `mask` `player` could pay for `f`.
 inline int payablePowerIn(const GameState& state, PlayerId player, DomainMask mask,
-                          SpendFor f = SpendFor::Other) {
+                          SpendFor f = SpendFor::Other, bool playing_card = false) {
     const auto& pool = state.player(player).rune_pool;
-    int n = pool.universal_power + pool.restrictedPower(f);
+    int n = pool.universal_power + pool.restrictedPower(f, playing_card);
     for (int di = 0; di < static_cast<int>(Domain::Count); ++di)
         if (mask & (1u << di)) n += pool.power[di];
     for (const auto& [id, obj] : state.objects.atLocation(LocationId{BaseLocation{player}}))
@@ -98,21 +98,22 @@ inline int payablePowerIn(const GameState& state, PlayerId player, DomainMask ma
 }
 /// Power of `domain` (Domain::Count = any) `player` could pay for `f`.
 inline int payablePower(const GameState& state, PlayerId player, Domain domain,
-                        SpendFor f = SpendFor::Other) {
-    return payablePowerIn(state, player, maskOf(domain), f);
+                        SpendFor f = SpendFor::Other, bool playing_card = false) {
+    return payablePowerIn(state, player, maskOf(domain), f, playing_card);
 }
 
 /// Whether `player` can pay [energy] plus `power` Power, each of a Domain in
 /// `mask` (the Powers need not share one). A rune can be exhausted for Energy
 /// and then recycled for Power, so the two requirements are independent.
 inline bool canPayIn(const GameState& state, PlayerId player, int energy, int power,
-                     DomainMask mask, SpendFor f = SpendFor::Other) {
+                     DomainMask mask, SpendFor f = SpendFor::Other,
+                     bool playing_card = false) {
     return payableEnergy(state, player, f) >= std::max(0, energy) &&
-           payablePowerIn(state, player, mask, f) >= std::max(0, power);
+           payablePowerIn(state, player, mask, f, playing_card) >= std::max(0, power);
 }
 inline bool canPay(const GameState& state, PlayerId player, int energy, int power,
-                   Domain domain, SpendFor f = SpendFor::Other) {
-    return canPayIn(state, player, energy, power, maskOf(domain), f);
+                   Domain domain, SpendFor f = SpendFor::Other, bool playing_card = false) {
+    return canPayIn(state, player, energy, power, maskOf(domain), f, playing_card);
 }
 
 /// Asks the payer which rune pays the next point of a payment (testing phase
@@ -189,8 +190,8 @@ inline void recycleRuneForPower(GameState& state, EventBus& events, PlayerId pla
 /// options and the choice when nobody is asked.
 inline bool payIn(GameState& state, EventBus& events, PlayerId player, int energy,
                   int power, DomainMask mask, SpendFor f = SpendFor::Other,
-                  const RuneChooser* chooser = nullptr) {
-    if (!canPayIn(state, player, energy, power, mask, f)) return false;
+                  const RuneChooser* chooser = nullptr, bool playing_card = false) {
+    if (!canPayIn(state, player, energy, power, mask, f, playing_card)) return false;
     auto& ps = state.player(player);
     int e_need = std::max(0, energy);
     int p_need = std::max(0, power);
@@ -205,7 +206,7 @@ inline bool payIn(GameState& state, EventBus& events, PlayerId player, int energ
     take(ps.rune_pool.energy, e_need);
     {
         const int before = p_need;
-        ps.rune_pool.takeRestrictedPower(f, p_need);
+        ps.rune_pool.takeRestrictedPower(f, p_need, playing_card);
         for (int di = 0; di < static_cast<int>(Domain::Count); ++di)
             if (mask & (1u << di)) take(ps.rune_pool.power[di], p_need);
         take(ps.rune_pool.universal_power, p_need);
