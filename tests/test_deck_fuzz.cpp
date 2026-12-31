@@ -88,8 +88,8 @@ TEST_F(DeckFuzz, ASeedIsOneDeck) {
         EXPECT_TRUE(sameDeck(builder_->build(seed), again.build(seed))) << seed;
 }
 
-// Radiance Show Off and C2 Deploy gear are both in the pool; seed 1's deck changed with them.
-constexpr uint64_t kDeckOfSeedOne = 1515854868298943195ull;
+// Radiance C3 Deploy and Bomb payoffs are in the pool; seed 1's deck changed with them.
+constexpr uint64_t kDeckOfSeedOne = 4735826465986951100ull;
 
 // Pinned: a deck seed in a findings document or a result file means this deck.
 // It changes when the card pool does (a new set, a ban); say so where the

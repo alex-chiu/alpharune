@@ -43,7 +43,7 @@ TEST_F(RadianceC2, RegistryHasTheThirteenCardsAndNotTheBall) {
         EXPECT_TRUE(card->def().keywords.has(Keyword::Deploy));
         EXPECT_EQ(card->def().set_code, "RAD");
     }
-    EXPECT_EQ(card_registry.get(CardDefId{956}), nullptr);
+    EXPECT_EQ(card_registry.get(CardDefId::fromRaw(1101)), nullptr);   // The Ball is C11
     EXPECT_EQ(card_db.get(kBanner).domains.front(), Domain::Fury);
     EXPECT_EQ(card_db.get(kDetonation).domains.front(), Domain::Fury);
     EXPECT_EQ(card_db.get(kDreamroot).domains.front(), Domain::Calm);

@@ -157,6 +157,10 @@ void EffectExecutor::dealDamage(GameObjectId target, int amount,
                             // Ravenborn Tome rider, bound to this spell object at
                             // play time — applies to every instance it deals.
                             src_obj.spell_bonus_damage;
+                // Ziggs, Short-Fused: "Abilities of friendly gear deal 1 Bonus
+                // Damage." Only a gear source, not a unit's or a spell's.
+                if (src_obj.isGear())
+                    bonus += state_.player(src_obj.controller).gear_ability_bonus_damage;
                 if (bonus > 0) {
                     RIFT_TRACE(events_, "EFFECT: +" + std::to_string(bonus) +
                                      " Bonus Damage to " + obj.name);

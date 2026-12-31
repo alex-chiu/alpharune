@@ -95,7 +95,7 @@ inline constexpr int kPerUnitExtFieldsT2  = 8;   // T2/3 per-unit: assault, shie
 // again. It was 1100, then 1150 (9.SS2). The derivation of the Radiance count
 // is in docs/checkpoint-breaking-2026-10.md, section 0.
 inline constexpr int kCardVocabSize       = 2048;
-inline constexpr int kLastRegisteredCardId = 1123;   // highest registered id (Radiance C2 and Bomb; gaps remain)
+inline constexpr int kLastRegisteredCardId = 1123;   // highest registered id (Radiance C2/C3 and Bomb; gaps remain)
 inline constexpr int kRadianceFirstCardId  = 956;
 inline constexpr int kRadianceLastCardId   = 1165;
 inline constexpr int kLegacyFirstCardId    = 1166;

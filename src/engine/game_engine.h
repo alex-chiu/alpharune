@@ -758,6 +758,9 @@ private:
     /// units, [Quick-Draw] / [Reaction] gear) at Reaction or Action timing.
     void generateReactionPermanentActions(PlayerId player, IntentType intent_type,
                                           std::vector<Intent>& actions) const;
+    /// Deploy gear that has [Action] (printed, or Jarvan IV, Martial Paragon)
+    /// in a showdown. Not offered in a Closed State.
+    void generateActionDeployGearActions(PlayerId player, std::vector<Intent>& actions) const;
     /// Activated abilities `player` may use now — their own and those an aura
     /// grants them. `timing` filters by the ability's timing permission:
     /// Any in the Neutral Open State, Action in a showdown ([Action] or
