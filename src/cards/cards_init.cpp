@@ -959,12 +959,25 @@ void register_card_952(CardRegistry&);
 void register_card_953(CardRegistry&);
 void register_card_954(CardRegistry&);
 void register_card_955(CardRegistry&);
+void register_card_957(CardRegistry&);
 void register_card_966(CardRegistry&);
+void register_card_972(CardRegistry&);
+void register_card_979(CardRegistry&);
 void register_card_987(CardRegistry&);
+void register_card_999(CardRegistry&);
+void register_card_1007(CardRegistry&);
 void register_card_1015(CardRegistry&);
+void register_card_1017(CardRegistry&);
+void register_card_1028(CardRegistry&);
 void register_card_1037(CardRegistry&);
+void register_card_1042(CardRegistry&);
 void register_card_1058(CardRegistry&);
+void register_card_1061(CardRegistry&);
+void register_card_1063(CardRegistry&);
+void register_card_1071(CardRegistry&);
 void register_card_1082(CardRegistry&);
+void register_card_1091(CardRegistry&);
+void register_card_1111(CardRegistry&);
 void register_card_1123(CardRegistry&);
 
 void registerAllCards(CardRegistry& registry) {
@@ -1923,12 +1936,25 @@ void registerAllCards(CardRegistry& registry) {
     register_card_953(registry);
     register_card_954(registry);
     register_card_955(registry);
+    register_card_957(registry);
     register_card_966(registry);
+    register_card_972(registry);
+    register_card_979(registry);
     register_card_987(registry);
+    register_card_999(registry);
+    register_card_1007(registry);
     register_card_1015(registry);
+    register_card_1017(registry);
+    register_card_1028(registry);
     register_card_1037(registry);
+    register_card_1042(registry);
     register_card_1058(registry);
+    register_card_1061(registry);
+    register_card_1063(registry);
+    register_card_1071(registry);
     register_card_1082(registry);
+    register_card_1091(registry);
+    register_card_1111(registry);
     register_card_1123(registry);
 }
 

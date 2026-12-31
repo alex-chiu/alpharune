@@ -1266,6 +1266,12 @@ public:
     /// else by conquering); `self` is the instance asked. Each +1 makes
     /// TriggerManager::onScore queue every hold / conquer ability of that
     /// player for this score once more.
+    /// "Friendly [Deathknell] effects here trigger an additional time."
+    /// Asked of each permanent at the location a friendly Deathknell died.
+    virtual int extraDeathknellHere(const GameState& /*state*/, GameObjectId /*self*/) const {
+        return 0;
+    }
+
     virtual int extraScoreTriggers(const GameState& /*state*/, GameObjectId /*self*/,
                                    PlayerId /*scorer*/, BattlefieldId /*bf*/,
                                    bool /*hold*/) const { return 0; }

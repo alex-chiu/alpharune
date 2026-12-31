@@ -94,7 +94,7 @@ public:
             if (theirs.empty()) return;
             if (std::find(theirs.begin(), theirs.end(), mover) == theirs.end())
                 mover = theirs.front();
-            ctx.executor.moveToBattlefield(mover, bf);
+            ctx.executor.moveToBattlefield(mover, bf, opp);
             RIFT_TRACE(ctx.events, "CALL TO BATTLE: opponent moved a unit to the same BF");
             return;
         }

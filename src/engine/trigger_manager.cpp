@@ -964,6 +964,23 @@ void TriggerManager::onCombatStarted(const CombatStartedEvent& e) {
         break;
     }
 
+    // "When one or more friendly units attack here" (Demacian Standard).
+    if (!side_attackers.empty()) {
+        std::vector<GameObjectId> watchers;
+        for (auto& [id, obj] : state_.objects.onBoard()) {
+            if (obj.controller != e.attacker || obj.card_def_id == kInvalidId) continue;
+            auto at = obj.battlefieldId();
+            if (!at || *at != e.battlefield) continue;
+            if (cardFiresOn(card_registry_, obj.card_def_id,
+                            TriggerType::WhenFriendlyUnitsAttackHere))
+                watchers.push_back(id);
+        }
+        std::sort(watchers.begin(), watchers.end());
+        for (auto wid : watchers)
+            fireTrigger(wid, e.attacker, 0, TriggerType::WhenFriendlyUnitsAttackHere,
+                        side_attackers.front());
+    }
+
     // "When you defend at a battlefield" — fires on the defending player's
     // on-board cards anywhere (the unit it moves is, by definition, NOT yet at
     // the BF). The defended battlefield id is stashed on each watcher's
@@ -1126,6 +1143,22 @@ void TriggerManager::onJoinedCombat(GameObjectId unit) {
             fireLegendTrigger(TriggerType::WhenAnEnemyUnitAttacksYourBattlefield, *holder, 0,
                               unit);
         }
+        // A friendly unit that joins the combat attacks now.
+        if (state_.objectExists(unit) &&
+            state_.getObject(unit).controller == attacker) {
+            std::vector<GameObjectId> watchers;
+            for (auto& [id, obj] : state_.objects.onBoard()) {
+                if (obj.controller != attacker || obj.card_def_id == kInvalidId) continue;
+                auto at = obj.battlefieldId();
+                if (!at || *at != bf_id) continue;
+                if (cardFiresOn(card_registry_, obj.card_def_id,
+                                TriggerType::WhenFriendlyUnitsAttackHere))
+                    watchers.push_back(id);
+            }
+            std::sort(watchers.begin(), watchers.end());
+            for (auto wid : watchers)
+                fireTrigger(wid, attacker, 0, TriggerType::WhenFriendlyUnitsAttackHere, unit);
+        }
         return;
     }
 }
@@ -1198,6 +1231,21 @@ void TriggerManager::onCombatResult(const CombatResultEvent& e) {
         // (e.g. Grim Resolve's "gain 2 XP when the buffed unit wins").
         checkDelayedAbilities(TriggerType::WhenIWinCombat, obj.controller, uid);
     }
+
+    // "When you win a combat here," on a non-unit permanent at this
+    // battlefield (Blossoming Dreamroot). Units already fired above.
+    std::vector<GameObjectId> here_permanents;
+    for (auto& [id, obj] : state_.objects.onBoard()) {
+        if (obj.isUnit() || obj.controller != winner || obj.card_def_id == kInvalidId)
+            continue;
+        auto at = obj.battlefieldId();
+        if (!at || *at != e.battlefield) continue;
+        if (cardFiresOn(card_registry_, obj.card_def_id, TriggerType::WhenIWinCombat))
+            here_permanents.push_back(id);
+    }
+    std::sort(here_permanents.begin(), here_permanents.end());
+    for (auto id : here_permanents)
+        fireTrigger(id, winner, 0, TriggerType::WhenIWinCombat);
 }
 
 void TriggerManager::onUnitDied(const UnitDiedEvent& e) {
@@ -1305,13 +1353,31 @@ void TriggerManager::queueOwnDeathTrigger(GameObjectId object, PlayerId controll
     const auto& obj = state_.getObject(object);
     // Only a [Deathknell] ability is repeated: a plain "When I die ..." (Draven,
     // Audacious "When I die in combat") is not a Deathknell effect.
-    const int extra = obj.hasKeyword(Keyword::Deathknell)
+    int extra = obj.hasKeyword(Keyword::Deathknell)
         ? std::max(0, state_.player(controller).deathknell_double_count) : 0;
     for (int i = 0; i < extra; ++i)
         fireTrigger(object, controller, 0, TriggerType::WhenIDie, /*subject=*/object);
+    // "Friendly [Deathknell] effects here trigger an additional time."
+    // (Detonation Amplifier): each such gear at the location the object died
+    // adds one more fire, for a friendly Deathknell only.
+    if (obj.hasKeyword(Keyword::Deathknell)) {
+        const auto died_at = obj.last_known.valid ? obj.last_known.location : obj.last_location;
+        if (died_at.has_value()) {
+            int here_extra = 0;
+            for (const auto& [id, amp] : state_.objects.onBoard()) {
+                if (amp.controller != controller || !amp.location.has_value()) continue;
+                if (*amp.location != *died_at || amp.card_def_id == kInvalidId) continue;
+                const Card* card = card_registry_.get(amp.card_def_id);
+                if (card) here_extra += std::max(0, card->extraDeathknellHere(state_, id));
+            }
+            extra += here_extra;
+            for (int i = 0; i < here_extra; ++i)
+                fireTrigger(object, controller, 0, TriggerType::WhenIDie, /*subject=*/object);
+        }
+    }
     if (extra > 0) {
         RIFT_TRACE(events_, "DEATHKNELL_DOUBLE: " + obj.name + " fires " +
-                         std::to_string(1 + extra) + " times (Karthus aura)");
+                         std::to_string(1 + extra) + " times");
     }
 }
 
@@ -1479,6 +1545,28 @@ void TriggerManager::onScore(const ScoreEvent& e) {
         if (cardFiresOn(card_registry_, bf_def, TriggerType::WhenYouScoreHere)) {
             fireTrigger(bf.card_object_id, e.player, 0, TriggerType::WhenYouScoreHere);
         }
+    }
+
+    // "When you conquer here" / "When you hold here" on a permanent at the
+    // scored battlefield (Deploy gear), not only on the battlefield card.
+    {
+        std::vector<GameObjectId> here;
+        for (auto& [id, obj] : state_.objects.onBoard()) {
+            if (obj.controller != e.player || obj.card_def_id == kInvalidId) continue;
+            auto at = obj.battlefieldId();
+            if (!at || *at != e.battlefield) continue;
+            if (id == scored_bf_card) continue;
+            const TriggerType which = e.method == ScoreMethod::Conquer
+                ? TriggerType::WhenYouConquerHere : TriggerType::WhenYouHoldHere;
+            if (e.method != ScoreMethod::Conquer && e.method != ScoreMethod::Hold) continue;
+            if (cardFiresOn(card_registry_, obj.card_def_id, which))
+                here.push_back(id);
+        }
+        std::sort(here.begin(), here.end());
+        const TriggerType which = e.method == ScoreMethod::Conquer
+            ? TriggerType::WhenYouConquerHere : TriggerType::WhenYouHoldHere;
+        for (auto id : here)
+            fireTrigger(id, e.player, 0, which, scored_bf_card);
     }
 
     // [Deploy]: "When an opponent holds here, kill this" (CR 830.1.b).

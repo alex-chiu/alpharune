@@ -533,6 +533,12 @@ struct BattlefieldState {
     // [p] = the [A] player p owes per unit beyond the first of one Standard
     // Move to this battlefield (CR 144.3).
     int multi_move_tax[2] = {0, 0};
+    // Gravity Field: "Opponents must pay [1][A] to move one or more units to
+    // this battlefield." [p] is what player p owes, once, to perform a move
+    // of one or more units to this battlefield (Radiance FAQ 2026-10-26: the
+    // player who performs the move pays, not the moved unit's controller).
+    int move_here_tax_energy[2] = {0, 0};
+    int move_here_tax_power[2] = {0, 0};
     // Noxus Saboteur (018): "Your opponents' [Hidden] cards can't be revealed
     // here." [p] is set for the player whose facedown cards here can't be
     // turned face up, i.e. can't be played from facedown (CR 811).

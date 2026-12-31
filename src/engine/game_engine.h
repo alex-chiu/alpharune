@@ -777,6 +777,8 @@ private:
     /// Move right now (CR 144.4). Empty when it cannot move.
     std::vector<LocationId> standardMoveDestinations(const GameObject& unit,
                                                      PlayerId player) const;
+    /// Whether `player` can pay the Gravity Field tax to move to `bf` now.
+    bool canPayMoveHere(BattlefieldId bf, PlayerId player) const;
     /// Battlefields where exactly one unit stands and it is an enemy of `player`.
     bool enemyUnitAloneAt(PlayerId player, BattlefieldId bf) const;
     /// Whether `player` may play the unit `card` to `bf` by the ordinary rule
