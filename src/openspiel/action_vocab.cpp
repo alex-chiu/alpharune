@@ -205,9 +205,9 @@ int64_t indexIn(const std::vector<GameObjectId>& v, GameObjectId id) {
 }
 
 /// What `viewer` sees of one object, appended to `what`; the public order it
-/// has in its zone (the order cards entered a hand, a trash, a banishment)
-/// appended to `order`. Never the object's id, and its card only if the
-/// viewer knows it.
+/// has in its zone (the order cards entered a hand, a trash, a banishment, or
+/// a battlefield's facedown pile) appended to `order`. Never the object's id,
+/// and its card only if the viewer knows it.
 void seeObject(std::vector<int64_t>& what, std::vector<int64_t>& order,
                const GameState& state, GameObjectId id, PlayerId viewer) {
     if (id == kInvalidId) { what.push_back(-1); return; }
@@ -219,9 +219,16 @@ void seeObject(std::vector<int64_t>& what, std::vector<int64_t>& order,
     what.push_back(static_cast<int64_t>(o->zone.get()));
     what.push_back(placeCode(o->location.get(), viewer));
     int64_t facedown_at = -1;
+    int64_t facedown_index = -1;
     if (o->zone.get() == ZoneType::FacedownZone) {
-        for (const auto& bf : state.battlefields)
-            if (indexIn(bf.facedown, id) >= 0) facedown_at = static_cast<int64_t>(bf.id.raw());
+        for (const auto& bf : state.battlefields) {
+            const int64_t i = indexIn(bf.facedown, id);
+            if (i >= 0) {
+                facedown_at = static_cast<int64_t>(bf.id.raw());
+                facedown_index = i;
+                break;
+            }
+        }
     }
     what.push_back(facedown_at);
     what.push_back(visible ? static_cast<int64_t>(cardKey(o->card_def_id)) : -1);
@@ -305,9 +312,13 @@ void seeObject(std::vector<int64_t>& what, std::vector<int64_t>& order,
             what.push_back(3000 + static_cast<int64_t>(k));
     }
     what.push_back(-3);   // end of the chain part
-    // Public order within the zone.
+    // Public order within the zone. Two identical facedown cards at one
+    // battlefield look the same to their controller; the pile order is what
+    // keeps the twin numbers from following object ids.
     int64_t at = -1;
-    if (o->owner == PlayerId::Player1 || o->owner == PlayerId::Player2) {
+    if (facedown_index >= 0) {
+        at = facedown_index;
+    } else if (o->owner == PlayerId::Player1 || o->owner == PlayerId::Player2) {
         const auto& ps = state.player(o->owner);
         switch (o->zone.get()) {
             case ZoneType::Hand:       at = indexIn(ps.hand, id); break;

@@ -22,7 +22,8 @@
 /// The twin order (`compareIntentsAsSeen`) compares what the deciding
 /// player sees of the intents (objects by whose they are, where they are,
 /// their card if the decider knows it, their Might and statuses), then the
-/// public order of the objects named, and object ids only between intents
+/// public order of the objects named (hand, trash, banishment, facedown pile),
+/// and object ids only between intents
 /// the decider cannot tell apart. It does not depend on the order the
 /// generator listed them in. The slot reads the card of an object only if
 /// the decider knows which card it is (key 0 otherwise). So the ids of a
