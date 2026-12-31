@@ -2879,10 +2879,7 @@ bool GameEngine::payAndQueueAbility(const Intent& intent) {
         throw std::logic_error("GameEngine::payAndQueueAbility: " + source.name.get() +
                                " left the board while its activation's choices were made"
                                " (a cost of leaving the board belongs in its ActivationCost)");
-    if (act_cost.exhaust) {
-        source.is_exhausted = true;
-        events_.emit(ObjectStateChangedEvent{source_id, "exhausted"});
-    }
+    if (act_cost.exhaust) effect_executor_->exhaustObject(source_id);
     // "Disempower this," as a cost (Questionable Tome, Hextech Disc, ...).
     if (act_cost.disempower_self)
         effect_executor_->disempower(source_id);
@@ -5188,8 +5185,11 @@ void GameEngine::executeStandardMove(const Intent& intent) {
     // simultaneously (144.3.c), then every unit is at the destination, and
     // only then is anything announced: an ability that triggers on the first
     // unit's move sees all of them arrived and all of them exhausted.
-    for (auto unit_id : moving) state_.getObject(unit_id).is_exhausted = true;   // CR 144.2
-    for (auto unit_id : moving) events_.emit(ObjectStateChangedEvent{unit_id, "exhausted"});
+    {
+        // CR 144.3.c: the exhaust costs are paid simultaneously.
+        ExhaustBatch batch(*effect_executor_);
+        for (auto unit_id : moving) effect_executor_->exhaustObject(unit_id);   // CR 144.2
+    }
     std::vector<LocationId> origins;
     origins.reserve(moving.size());
     for (auto unit_id : moving) {
@@ -6402,7 +6402,7 @@ void GameEngine::generateSpellActions(PlayerId player, bool action_ok,
         if (!card.isSpell()) continue;
         // Check timing keywords
         bool has_action = card.keywords.has(Keyword::Action);
-        bool has_reaction = card.keywords.has(Keyword::Reaction);
+        bool has_reaction = spellHasReactionTiming(state_, player, card);
 
         // Reaction grants all Action permissions too (CR 813.1.b)
         if (has_reaction) has_action = true;
@@ -6766,7 +6766,7 @@ void GameEngine::generateTrashReplayActions(PlayerId player, bool action_ok,
 
         // Timing gate — identical to generateSpellActions (CR 309/806/813).
         bool has_action = card.keywords.has(Keyword::Action);
-        bool has_reaction = card.keywords.has(Keyword::Reaction);
+        bool has_reaction = spellHasReactionTiming(state_, player, card);
         if (has_reaction) has_action = true;
         bool allowed = false;
         if (state_.turn.isNeutralOpen()) {
@@ -8120,6 +8120,7 @@ void GameEngine::recalculateAuras() {
         ps.effects_cant_ready_my_units = false;  // Mageseeker Warden cl2
         ps.spells_have_repeat_energy = 0;        // Syndra, Transcendent
         ps.spells_have_repeat_power = 0;
+        ps.spells_have_reaction = false;         // Kai'Sa, Rebel
         ps.repeat_cost_reduction = 0;            // Marai Spire
         ps.has_reveal_peek = false;              // Void Hatchling
         ps.reveal_peek_count = 0;
@@ -8520,7 +8521,44 @@ void GameEngine::recalculateAuras() {
         }
     }
 
+    noteMightReductionsFromAuras();
     refreshFlowGrants();
+}
+
+void GameEngine::noteMightReductionsFromAuras() {
+    // A -[M] aura that is new, or more negative than last pass, is a Might
+    // reduction by the source's controller (Ahri, Confident; the Discipline /
+    // Leona, Zealot ruling).
+    std::vector<GameState::MightReductionAura> now;
+    for (auto& [id, obj] : state_.objects.onBoard()) {
+        if (!obj.isUnit() || !obj.location.has_value()) continue;
+        for (const auto& ae : obj.aura_effects) {
+            if (ae.might_bonus >= 0) continue;
+            now.push_back({ae.source, id, ae.might_bonus});
+        }
+    }
+    for (const auto& cur : now) {
+        int previous = 0;
+        for (const auto& old : state_.last_might_reduction_auras) {
+            if (old.source == cur.source && old.unit == cur.unit) {
+                previous = old.bonus;
+                break;
+            }
+        }
+        if (cur.bonus >= previous) continue;
+        PlayerId reducer = PlayerId::None;
+        if (state_.objectExists(cur.source)) {
+            reducer = state_.getObject(cur.source).controller;
+            if (reducer != PlayerId::Player1 && reducer != PlayerId::Player2) {
+                for (const auto& bf : state_.battlefields)
+                    if (bf.card_object_id == cur.source && bf.controller.has_value())
+                        reducer = *bf.controller;
+            }
+        }
+        if (reducer != PlayerId::Player1 && reducer != PlayerId::Player2) continue;
+        events_.emit(MightReducedEvent{cur.unit, reducer, previous - cur.bonus});
+    }
+    state_.last_might_reduction_auras = std::move(now);
 }
 
 void GameEngine::refreshFlowGrants() {
@@ -9496,7 +9534,7 @@ static int extraAnyPowerCost(const GameState& state, PlayerId player, const Game
     int extra = 0;
     if (card.isSpell()) extra += state.player(player).spell_tax_power;
     // "(Hidden cards have [Reaction].)" — and [Ambush] is Reaction while played.
-    const bool has_reaction = card.keywords.has(Keyword::Reaction) || card.is_hidden ||
+    const bool has_reaction = spellHasReactionTiming(state, player, card) || card.is_hidden ||
                               card.keywords.has(Keyword::Ambush);
     if (has_reaction) {
         int tax = 0;

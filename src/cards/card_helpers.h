@@ -189,6 +189,14 @@ inline bool battlefieldInShowdown(const BattlefieldState& bf) {
            (bf.combat_in_progress && bf.combat_phase == CombatPhase::ShowdownStep);
 }
 
+/// A spell's [Reaction] timing: printed, or granted ("your spells have
+/// [Reaction]" — Kai'Sa, Rebel).
+inline bool spellHasReactionTiming(const GameState& state, PlayerId player,
+                                   const GameObject& card) {
+    return card.keywords.has(Keyword::Reaction) ||
+           (card.isSpell() && state.player(player).spells_have_reaction);
+}
+
 /// "If this kills it": the death is a cleanup event (CR 142.4.a, 323.4), so
 /// the rider waits for that unit to die. Armed only when this damage left it
 /// with lethal damage, so a later death after it was healed does not pay the

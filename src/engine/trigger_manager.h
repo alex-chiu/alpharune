@@ -116,6 +116,8 @@ private:
     /// Fires WhenIConquer, WhenIHold, WhenIConquerOrHold for units at the BF.
     /// Also fires WhenYouConquerHere, WhenYouHoldHere for the battlefield card.
     void onScore(const ScoreEvent& e);
+    void onMightReduced(const MightReducedEvent& e);
+    void onUnitsExhausted(const UnitsExhaustedEvent& e);
 
     /// Fires WhenIMove, WhenIMoveToFB for the moving unit.
     void onUnitMoved(const UnitMovedEvent& e);

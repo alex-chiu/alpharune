@@ -224,6 +224,12 @@ enum class TriggerType : uint8_t {
                                  // (Demacian Standard) — fires on the attacker's
                                  // permanents at that battlefield; the attacking
                                  // unit is the subject. triggersOncePerBatch.
+    WhenYouReduceMightOfAnEnemyUnit, // "When you reduce the Might of an enemy unit ..."
+                                 // (Ahri, Confident): a -[M] effect from an object you
+                                 // control; triggering_subject = that unit
+    WhenYouExhaustFriendlyUnits, // "When you exhaust three or more friendly units at the
+                                 // same time" (Seraphine, Inspiring); the count rides in
+                                 // the event the trigger manager reads
 };
 
 // ─── Conditions ─────────────────────────────────────────────────────────────

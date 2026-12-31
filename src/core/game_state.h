@@ -202,6 +202,7 @@ struct PlayerState {
     int  spells_have_repeat_energy = 0;        // Syndra, Transcendent (708): granted [Repeat] tranche cost (energy)
     int  spells_have_repeat_power = 0;         // ... and power
     Domain spells_have_repeat_domain = Domain::Chaos; // ... and its domain ([P] default)
+    bool spells_have_reaction = false;         // Kai'Sa, Rebel: "your spells have [Reaction]"
     int  repeat_cost_reduction = 0;            // Marai Spire (525): friendly [Repeat] costs cost N less
     bool has_reveal_peek = false;              // Void Hatchling (341): peek/recycle top before revealing
     int  reveal_peek_count = 0;                // one look per Hatchling (CR 372)
@@ -1050,6 +1051,14 @@ struct GameState {
     // How many times cleanup has looked for units that became [Mighty]
     // (GameObject::mighty_seen is compared with it).
     uint32_t mighty_checks = 0;
+    // Last cleanup's -[M] auras: (source, unit, might_bonus). A more negative
+    // bonus than last time is a Might reduction (Ahri, Confident).
+    struct MightReductionAura {
+        GameObjectId source = kInvalidId;
+        GameObjectId unit = kInvalidId;
+        int bonus = 0;
+    };
+    std::vector<MightReductionAura> last_might_reduction_auras;
 
     // Turn
     TurnState turn;

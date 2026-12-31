@@ -847,3 +847,33 @@ TEST(ActionVocab, APromptNamesAHiddenCardByNoCard) {
     ms.state.battlefields[bf].facedown.clear();
     EXPECT_EQ(actionSlot(prompt(PlayerId::Player1, facedown), ms.state), opposing + 777);
 }
+
+TEST(ActionVocab, IdenticalFacedownPlaysFollowThePileNotTheIds) {
+    // Two copies of one card, face down at one battlefield, look the same to
+    // their controller. Twin 0 is the first card in the pile even when that
+    // card has the higher object id.
+    MiniState ms;
+    const BattlefieldId bf = ms.addBattlefield();
+    ms.state.battlefields[bf].controller = PlayerId::Player1;
+    const GameObjectId lower = ms.addObject(/*def_id=*/886);
+    const GameObjectId higher = ms.addObject(/*def_id=*/886);
+    for (GameObjectId id : {lower, higher}) {
+        ms.state.getObject(id).zone = ZoneType::FacedownZone;
+        ms.state.getObject(id).card_type = CardType::Unit;
+    }
+    // Higher id hidden first, so pile order and id order disagree.
+    ms.state.battlefields[bf].facedown = {higher, lower};
+
+    auto play = [](GameObjectId card) {
+        Intent i;
+        i.type = IntentType::PlayActionCard;
+        i.player = PlayerId::Player1;
+        i.card = card;
+        return i;
+    };
+    const std::vector<Intent> legal = {play(lower), play(higher)};
+    EXPECT_EQ(actionSlot(legal[0], ms.state), actionSlot(legal[1], ms.state));
+    const auto ids = actionIds(legal, ms.state);
+    EXPECT_EQ(ids[1], actionSlot(legal[1], ms.state)) << "the first card in the pile is twin 0";
+    EXPECT_EQ(ids[0], makeActionId(actionSlot(legal[0], ms.state), 1));
+}

@@ -354,6 +354,11 @@ DeathBatch::DeathBatch(EffectExecutor& executor, std::vector<GameObjectId> units
 }
 DeathBatch::~DeathBatch() { executor_.endDeathBatch(units_, mark_); }
 
+ExhaustBatch::ExhaustBatch(EffectExecutor& executor) : executor_(executor) {
+    executor_.beginExhaustBatch();
+}
+ExhaustBatch::~ExhaustBatch() { executor_.endExhaustBatch(); }
+
 bool EffectExecutor::deathReplacementsSettled(GameObjectId unit) const {
     return state_.objectExists(unit) && replacementsSettledByBatch(state_.getObject(unit));
 }
@@ -1266,6 +1271,19 @@ void EffectExecutor::giveTemporaryMight(GameObjectId target, int amount, int min
     // Not "buffed": +/-[M] this turn places no Buff counter (CR 427.1), so it
     // must not fire "When you buff" abilities.
     events_.emit(ObjectStateChangedEvent{target, "might_changed"});
+
+    // "When you reduce the Might" (Ahri, Confident): a -[M] effect from an
+    // object you control. The amount is the effect applied, even when a
+    // minimum then keeps the unit's Might from falling that far.
+    if (amount < 0) {
+        PlayerId reducer = PlayerId::None;
+        if (state_.chain.resuming.has_value())
+            reducer = state_.chain.resuming->controller;
+        else if (acting_ != kInvalidId && state_.objectExists(acting_))
+            reducer = state_.getObject(acting_).controller;
+        if (reducer == PlayerId::Player1 || reducer == PlayerId::Player2)
+            events_.emit(MightReducedEvent{target, reducer, -amount});
+    }
 }
 
 void EffectExecutor::giveKeywordThisCombat(GameObjectId unit, Keyword kw, int value,
@@ -2101,13 +2119,55 @@ void EffectExecutor::healObject(GameObjectId target) {
     events_.emit(ObjectStateChangedEvent{target, "healed"});
 }
 
+void EffectExecutor::beginExhaustBatch() {
+    if (exhaust_batch_depth_++ == 0) {
+        exhaust_batch_units_.clear();
+        exhaust_batch_announced_.clear();
+    }
+}
+
+void EffectExecutor::endExhaustBatch() {
+    if (exhaust_batch_depth_ <= 0) return;
+    if (--exhaust_batch_depth_ > 0) return;
+    // CR 144.3.c: the costs are paid together, so nothing is announced until
+    // every object in the batch is exhausted.
+    auto announced = std::move(exhaust_batch_announced_);
+    auto units = std::move(exhaust_batch_units_);
+    exhaust_batch_announced_.clear();
+    exhaust_batch_units_.clear();
+    for (auto id : announced)
+        events_.emit(ObjectStateChangedEvent{id, "exhausted"});
+    int counts[2] = {0, 0};
+    for (auto id : units) {
+        if (!state_.objectExists(id)) continue;
+        const auto& obj = state_.getObject(id);
+        if (!obj.isUnit()) continue;
+        const int i = playerIndex(obj.controller);
+        if (i == 0 || i == 1) ++counts[i];
+    }
+    for (PlayerId p : {PlayerId::Player1, PlayerId::Player2}) {
+        const int n = counts[playerIndex(p)];
+        if (n > 0) events_.emit(UnitsExhaustedEvent{p, n});
+    }
+}
+
 void EffectExecutor::exhaustObject(GameObjectId target) {
     if (!state_.objectExists(target)) return;
     auto& obj = state_.getObject(target);
     // Only something in play is ready or exhausted (as readyObject).
     if (!inPlay(obj)) return;
+    const bool was_ready = !obj.is_exhausted;
     obj.is_exhausted = true;
+    // A ready unit that becomes exhausted. Together with the rest of an open
+    // batch, or alone. Announcements of a batch wait until the batch ends.
+    if (exhaust_batch_depth_ > 0) {
+        exhaust_batch_announced_.push_back(target);
+        if (was_ready && obj.isUnit()) exhaust_batch_units_.push_back(target);
+        return;
+    }
     events_.emit(ObjectStateChangedEvent{target, "exhausted"});
+    if (was_ready && obj.isUnit())
+        events_.emit(UnitsExhaustedEvent{obj.controller, 1});
 }
 
 void EffectExecutor::channelRunes(PlayerId player, int count, bool enter_exhausted) {

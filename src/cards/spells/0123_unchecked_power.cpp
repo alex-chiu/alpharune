@@ -24,7 +24,10 @@ public:
                 friendly.push_back(id);
             }
         }
-        for (auto id : friendly) ctx.executor.exhaustObject(id);
+        {
+            ExhaustBatch batch(ctx.executor);
+            for (auto id : friendly) ctx.executor.exhaustObject(id);
+        }
         // 2. Deal 12 to every unit currently at any battlefield. Snapshot
         //    first so dealDamage / kill chain doesn't invalidate iterator.
         std::vector<GameObjectId> victims;

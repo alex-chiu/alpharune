@@ -340,6 +340,12 @@ public:
     }
     // Exactly ONE aura pass (cleanup repeats it until the state settles).
     void testHook_recalculateAuras() { recalculateAuras(); }
+    std::vector<Intent> testHook_closedStateActions(PlayerId player) const {
+        return generateClosedStateActions(player);
+    }
+    std::vector<Intent> testHook_showdownActions(PlayerId player) const {
+        return generateShowdownActions(player);
+    }
     // The top-level main-phase decision, asked of `p`'s agent.
     Intent testHook_queryAgent(PlayerId p) { return queryAgent(p); }
     // One pass of the main-phase loop up to its next decision: runs any
@@ -828,6 +834,9 @@ private:
 
     // ── Aura recalculation (Phase 5b) ──
     void recalculateAuras();
+    /// After an aura fold: announce -[M] auras that are new or more negative
+    /// than the previous pass (MightReducedEvent).
+    void noteMightReductionsFromAuras();
 
     // ── Cleanup ──
     void cleanup();
