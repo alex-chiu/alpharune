@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include "cards/card_helpers.h"
+#include "openspiel/action_vocab.h"
 
 namespace riftbound {
 namespace {
@@ -18,9 +19,10 @@ public:
 
     // "For each friendly unit, you may spend its buff to ready it. Then buff
     //  all friendly units." One yes/no per friendly unit that has a buff, in
-    //  id order. Progress lives on the resolving item: resume_point kAwait
-    //  while a prompt is out, resume_data = [units asked so far, the units
-    //  to ask...] (fixed when the spell starts resolving).
+    //  the order of what the controller sees of each unit, not of their
+    //  object ids (batch 5b T2). Progress lives on the resolving item:
+    //  resume_point kAwait while a prompt is out, resume_data = [units asked
+    //  so far, the units to ask...] (fixed when the spell starts resolving).
     void onResolve(CardContext& ctx, const std::vector<GameObjectId>& /*targets*/) override {
         auto friendly_units = [&]() {
             std::vector<GameObjectId> out;
@@ -64,8 +66,15 @@ public:
             if (takenValue(ctx, 0) == 1 && has_buff(id)) spend_to_ready(id);
         } else if (ri.resume_point != kAsking) {
             ri.resume_data.assign(1, 0);
+            std::vector<GameObjectId> asked;
             for (auto id : friendly_units())
-                if (has_buff(id)) ri.resume_data.push_back(static_cast<int32_t>(id.raw()));
+                if (has_buff(id)) asked.push_back(id);
+            std::stable_sort(asked.begin(), asked.end(), [&](GameObjectId x, GameObjectId y) {
+                return openspiel::visibleObjectDescription(ctx.state, x, ctx.controller) <
+                       openspiel::visibleObjectDescription(ctx.state, y, ctx.controller);
+            });
+            for (auto id : asked)
+                ri.resume_data.push_back(static_cast<int32_t>(id.raw()));
         }
         ri.resume_point = kAsking;
         while (ri.resume_data[0] + 1 < static_cast<int32_t>(ri.resume_data.size())) {

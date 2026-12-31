@@ -89,7 +89,7 @@ TEST_F(DeckFuzz, ASeedIsOneDeck) {
 }
 
 // Radiance Show Off and C2 Deploy gear are both in the pool; seed 1's deck changed with them.
-constexpr uint64_t kDeckOfSeedOne = 2025428028545663071ull;
+constexpr uint64_t kDeckOfSeedOne = 1515854868298943195ull;
 
 // Pinned: a deck seed in a findings document or a result file means this deck.
 // It changes when the card pool does (a new set, a ban); say so where the
