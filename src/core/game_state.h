@@ -49,6 +49,10 @@ struct RunePool {
     int universal_power = 0;  // [A] — any domain
     int spell_power = 0;       // [A], "Use only to play spells." (Daughter of the Void)
     int gear_power = 0;        // [A], "Use only to play gear or use gear abilities."
+    // [A] from Iron Revenant. Printed text says "play units or gear"; the
+    // Radiance FAQ (2026-10-26) rules that this Power can only be spent to
+    // play units. Usable for a unit's play, not for gear and not for an ability.
+    int unit_play_power = 0;
 
     void clear() {
         energy = 0;
@@ -58,12 +62,13 @@ struct RunePool {
         universal_power = 0;
         spell_power = 0;
         gear_power = 0;
+        unit_play_power = 0;
         for (int i = 0; i < static_cast<int>(Domain::Count); ++i)
             power[i] = 0;
     }
 
     int totalPower() const {
-        int sum = universal_power + spell_power + gear_power;
+        int sum = universal_power + spell_power + gear_power + unit_play_power;
         for (int i = 0; i < static_cast<int>(Domain::Count); ++i)
             sum += power[i];
         return sum;
@@ -75,10 +80,15 @@ struct RunePool {
                (f == SpendFor::Spell ? spell_energy : 0) +
                (in_showdown ? showdown_energy : 0);
     }
-    /// Restricted [A] usable for a payment of kind `f`.
-    int restrictedPower(SpendFor f) const {
+    /// Restricted [A] usable for a payment of kind `f`. `playing_card` is
+    /// true while a unit or gear is being played (its cost, Deflect and
+    /// other costs of that play); false for an ability of a unit or gear.
+    /// Iron Revenant's Power counts only while a unit is being played
+    /// (Radiance FAQ 2026-10-26).
+    int restrictedPower(SpendFor f, bool playing_card = false) const {
         return (f == SpendFor::Spell ? spell_power : 0) +
-               (f == SpendFor::Gear ? gear_power : 0);
+               (f == SpendFor::Gear ? gear_power : 0) +
+               (playing_card && f == SpendFor::Unit ? unit_play_power : 0);
     }
     /// Spend up to `need` restricted Energy / Power usable for `f`; `need` is
     /// reduced by what was spent.
@@ -92,7 +102,7 @@ struct RunePool {
         if (f == SpendFor::Spell) take(spell_energy);
         if (in_showdown) take(showdown_energy);
     }
-    void takeRestrictedPower(SpendFor f, int& need) {
+    void takeRestrictedPower(SpendFor f, int& need, bool playing_card = false) {
         auto take = [&need](int& from) {
             int n = std::min(from, std::max(0, need));
             from -= n;
@@ -100,6 +110,8 @@ struct RunePool {
         };
         if (f == SpendFor::Spell) take(spell_power);
         if (f == SpendFor::Gear) take(gear_power);
+        if (playing_card && f == SpendFor::Unit)
+            take(unit_play_power);
     }
 };
 
@@ -189,6 +201,11 @@ struct PlayerState {
     bool grant_units_lone_enemy_bf = false;
     bool units_play_base_only = false;         // set on the RESTRICTED player — Mageseeker Warden ("opponents can only play units to their base")
     bool tokens_enter_ready = false;           // Renata Glasc, Industrialist ("your tokens enter ready")
+    // The Exile: "Units you play to battlefields you control enter ready."
+    bool units_to_controlled_bf_enter_ready = false;
+    // Boy Who Shattered Time: how many of the next units this player plays
+    // this turn get "Kill me at end of turn" (one per activation).
+    int next_units_killed_at_end_of_turn = 0;
     // Magma Wurm ("Other friendly units enter ready"): the on-board units of
     // this player that say so. A unit this player plays enters ready if any
     // of them is another object (otherUnitsEnterReady).
@@ -427,6 +444,7 @@ struct PlayerState {
         unit_died_in_beginning_this_turn = false;
         units_enter_ready_this_turn = false;
         next_unit_enters_ready = false;
+        next_units_killed_at_end_of_turn = 0;
         unit_died_this_turn = false;
         unit_deaths_this_turn = 0;
         unit_deaths_in_beginning_this_turn = 0;

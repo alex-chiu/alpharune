@@ -90,7 +90,9 @@ TEST_F(DeckFuzz, ASeedIsOneDeck) {
 
 // Radiance C4 added the eight Disarm units and Clanging Sentry to the pool
 // that already held the Bomb token, Show Off, C2 Deploy gear, and C3 payoffs.
-constexpr uint64_t kDeckOfSeedOne = 7403756662694678576ull;
+// Radiance C9 added eight legends. Boy Who Shattered Time, Iron Revenant,
+// and Pride of Nazumah have no unbanned Chosen Champion in the pool yet.
+constexpr uint64_t kDeckOfSeedOne = 17255382312398044977ull;
 
 // Pinned: a deck seed in a findings document or a result file means this deck.
 // It changes when the card pool does (a new set, a ban); say so where the
@@ -132,7 +134,12 @@ TEST_F(DeckFuzz, EveryLegalCardIsInSomeSeedsDeck) {
         const bool signature_without_legend =
             def.super_type == SuperType::Signature &&
             why == "Signature card of no usable legend";
-        EXPECT_TRUE(def.banned || def.isTokenCard() || signature_without_legend)
+        // A legend whose Chosen Champion is banned or not in the pool yet.
+        const bool legend_without_champion =
+            def.card_type == CardType::Legend &&
+            why == "legend without a legal Chosen Champion";
+        EXPECT_TRUE(def.banned || def.isTokenCard() || signature_without_legend ||
+                    legend_without_champion)
             << def.name << " (" << id.raw() << ") is legal and in no deck: " << why;
         EXPECT_FALSE(seen.count(id)) << def.name;
     }

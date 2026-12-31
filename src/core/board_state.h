@@ -119,6 +119,8 @@ inline void forgetBoardState(GameObject& obj, const CardDef* def) {
     obj.banish_if_would_die_this_turn = false;
     obj.pending_death_replacements.clear();
     obj.temp_granted_abilities.clear();
+    obj.card_counters.erase("__assault_eq_shield");
+    obj.card_counters.erase("__assault_from_shield");
     // Continuous effects (the aura pass recomputes them for what is in play;
     // nothing in play gives them to this object unless a hook says so again).
     obj.granted_abilities.clear();
